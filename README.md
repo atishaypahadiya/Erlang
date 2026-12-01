@@ -6,6 +6,8 @@
 
 Erlang is named after A. K. Erlang, the queueing theorist. It is not the Erlang programming language and has nothing to do with it.
 
+Erlang checks software written by coding agents.
+
 You give it the directory of a Node.js web service, and it gives back a report of the load and resilience defects it can read in the source, each with the rule it breaks and a suggested fix.
 
 This page describes version <!--n:version-->0.1.0<!--/n-->, as tagged.
