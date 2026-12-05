@@ -2,7 +2,7 @@
   "name": "@atishaypahadiya/erlang",
   "version": "0.1.0",
   "private": true,
-  "description": "Load and resilience checks for the owner's own services. Named after A. K. Erlang; not the Erlang programming language.",
+  "description": "A static analyzer for Node.js services. Find the code that breaks under load, before it ships.",
   "type": "module",
   "bin": {
     "erlang": "bin/erlang.js"

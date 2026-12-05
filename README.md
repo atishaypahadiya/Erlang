@@ -1,6 +1,6 @@
 # Erlang
 
-Load review for Node.js services.
+Load verification for Node.js services.
 
 Erlang reads your service and finds the code that breaks under load: timeouts, queries, limits and pools, checked line by line.
 
@@ -12,7 +12,7 @@ node bin/erlang.js ./my-service
 
 **Pinpoint.** Go straight to the line. Each finding names the file, the line and the reason.
 
-**Fix.** Every finding comes with its fix, ready to review and merge.
+**Fix.** Every finding comes with a suggested fix and the reason behind it.
 
 ## Get started
 
@@ -49,7 +49,7 @@ The output of `node bin/erlang.js fixtures/L07-no-timeout/planted`, run from a c
 
 ## Part of a set
 
-Three reviewers for every web app. [Itten](https://github.com/atishaypahadiya/Itten) reviews the design. Kerckhoffs reviews the security. Erlang reviews the load. Run one, or run all three. One format. One step in CI.
+Three verifiers for your web app. [Itten](https://github.com/atishaypahadiya/Itten) verifies the design. Kerckhoffs verifies the security. Erlang verifies the load. Run one, or run all three. One format. One step in CI.
 
 ## Docs
 
