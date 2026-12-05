@@ -1,17 +1,10 @@
-// Checks the numbers README.md marks as checked. A marked number is written
-//   <!--n:key-->value<!--/n-->
-// and each key has one source in the tree, below. The test fails when a marked
-// value differs from what its source gives now, when a marker names a key with
-// no source, or when the coverage counts stop adding up to the planted total.
-//
-// Two kinds of source:
-//   derived   counted or read from the files the number is about;
-//   recorded  matched against the sentence in CHANGELOG.md that records it,
-//             for numbers that come from CI run artifacts, which are not in
-//             the tree (the trace and load coverage counts, two medians).
+// A marked number, <!--n:key-->value<!--/n-->, in README.md or a page in
+// docs/ must equal what its one source in the tree gives now. Numbers from CI
+// run artifacts, which are not in the tree, are matched against the sentence
+// in CHANGELOG.md that records them.
 //
 // Usage: node scripts/readme-numbers.js [--root <dir>] [--readme <file>]
-//        exit 0 when every marked number matches its source
+//        --readme checks that one file instead of README.md and docs/*.md
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -20,7 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(name); return i === -1 ? fallback : resolve(args[i + 1]); };
 const ROOT = opt('--root', join(dirname(fileURLToPath(import.meta.url)), '..'));
-const README = opt('--readme', join(ROOT, 'README.md'));
+const only = opt('--readme', null);
+const PAGES = only ? [only] : [join(ROOT, 'README.md'), ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).sort().map((f) => join(ROOT, 'docs', f))];
 const text = (p) => readFileSync(join(ROOT, p), 'utf8');
 const json = (p) => JSON.parse(text(p));
 
@@ -103,16 +97,20 @@ const SOURCES = {
   'signup-27.3': [signup[2], 'CHANGELOG.md, thin margins, L09 trace (recorded)'],
 };
 
-const readme = readFileSync(README, 'utf8');
-const marks = [...readme.matchAll(/<!--n:([a-z0-9.-]+)-->([^<]*)<!--\/n-->/g)];
-must(marks.length > 0, `${README} marks no number`);
-must((readme.match(/<!--n:/g) ?? []).length === marks.length, 'a number marker is malformed (an opening <!--n:key--> with no value and <!--/n--> after it)');
+const marks = [];
+for (const page of PAGES) {
+  const body = readFileSync(page, 'utf8');
+  const found = [...body.matchAll(/<!--n:([a-z0-9.-]+)-->([^<]*)<!--\/n-->/g)];
+  must((body.match(/<!--n:/g) ?? []).length === found.length, `${page}: a number marker is malformed (an opening <!--n:key--> with no value and <!--/n--> after it)`);
+  for (const [, key, value] of found) marks.push([page, key, value]);
+}
+must(marks.length > 0, `${PAGES.join(', ')}: no number is marked`);
 const used = new Set();
-for (const [, key, value] of marks) {
+for (const [page, key, value] of marks) {
   used.add(key);
-  if (!(key in SOURCES)) { problems.push(`marker ${key}: no source is defined for this key`); continue; }
+  if (!(key in SOURCES)) { problems.push(`${page}, marker ${key}: no source is defined for this key`); continue; }
   const [now, source] = SOURCES[key];
-  must(String(now) === value.trim().replace(/,/g, ''), `marker ${key}: README says ${value.trim()}, its source gives ${now} (${source})`);
+  must(String(now) === value.trim().replace(/,/g, ''), `${page}, marker ${key}: the page says ${value.trim()}, its source gives ${now} (${source})`);
 }
 
 if (problems.length) {
@@ -120,4 +118,4 @@ if (problems.length) {
   console.log(`readme-numbers: ${problems.length} problem(s) in ${marks.length} marked number(s)`);
   process.exit(1);
 }
-console.log(`readme-numbers: ${marks.length} marked number(s) under ${used.size} key(s) match their sources`);
+console.log(`readme-numbers: ${marks.length} marked number(s) under ${used.size} key(s) in ${PAGES.length} page(s) match their sources`);

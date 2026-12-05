@@ -1,0 +1,47 @@
+# Release gate
+
+- **Green runs.** A commit is tagged only when its last <!--n:gate-runs-->5<!--/n--> completed CI runs are all green.
+- **Identical trace reports.** The trace reports of those runs, and of a local run on a second machine, must be identical apart from what each finding lists as measured.
+- **Planted rows hold.** Every planted row's finding must be present in every run with the same rule, severity and fingerprint, and must never read "timing unreliable". No row with nothing planted may be an error or a warning.
+- **Fits hold.** A planted row judged on a fitted heap slope needs a median R² at least half way from the judge's bar to 1, which is 0.95 for the trace's bar of 0.9.
+- **Its limit.** The gate compares Erlang's own fixture runs. It says nothing about code outside the fixtures.
+
+## On the tagged commit
+
+Source: `scripts/release-gate.sh` run on 26 November 2026 against commit 9a18ae9, reading the artifacts of the five CI runs below and a local trace. The CI runs were on GitHub-hosted `ubuntu-24.04` runners with Node 22. The local trace ran on 21 November 2026 on a Mac under macOS 27.3 with Node v25.5.0 and Docker engine 29.8.2. CI ran the gate again on the tag, in the `release-gate` job of run 45830371978 on 26 November 2026, which passed; that job compares the five CI runs and not the local trace. CI does not check the copies of these figures on this page, because run data is not in the tree.
+
+| CI run | Started (UTC) | Trigger | Conclusion |
+|---|---|---|---|
+| 44912473102 | 21 November 2026, 14:09 | push | success |
+| 44915040697 | 21 November 2026, 14:39 | workflow_dispatch | success |
+| 44917435140 | 21 November 2026, 15:06 | workflow_dispatch | success |
+| 44920172878 | 21 November 2026, 15:37 | workflow_dispatch | success |
+| 44922874323 | 21 November 2026, 16:08 | workflow_dispatch | success |
+
+| Gate condition | Result |
+|---|---|
+| Trace reports identical across the five CI runs and the local trace | 38 reports identical across 6 runs |
+| "Timing unreliable" infos on rows with nothing planted | 0 across 6 runs |
+| Fit of L05's two planted trace rows, searchProducts and placeCart | R² 1.000 in each of 6 runs, against a bar of 0.9 and a margin of 0.95 |
+
+A run of CI on the tagged tree has <!--n:ci-jobs-->18<!--/n--> jobs when it is a tag's run: the tests, the trace, the release gate, the list of load forms, one job for each load form but L05, and L05's own longer job. CI checks that count against the workflow file and the load forms.
+
+## Quality gates
+
+| Gate | What fails it |
+|---|---|
+| Core pin (`scripts/core-pin-test.js`) | A file of the pinned shared core differs from its recorded SHA-256, or a file is added to or missing from `core/`. |
+| Unit cases (`scripts/unit-test.js`) | Any case does not hold. |
+| Fixture suite (`scripts/fixture-test.js`) | A planted defect is not caught, or anything else is reported on either twin, decoys included. |
+| Fix test (`scripts/fix-test.js`) | An automatic fix does not clear its finding, adds a finding, or leaves a file that no longer parses. |
+| CLI test (`scripts/cli-test.js`) | A documented invocation gives the wrong exit code or writes its report in the wrong place. |
+| Self-scan (`scripts/self-scan.js`) | Erlang reports any finding on its own repository, or the report is not complete. |
+| Hygiene test (`scripts/hygiene-test.sh`) | The commit hygiene check lets through a case it should refuse, or refuses one it should allow. |
+| Load smoke (`scripts/load-smoke.sh`) | A twin does not start, take requests and write its raw output. It is skipped, with a message, when k6 or Docker is absent. |
+| README numbers (`scripts/readme-numbers.js`) | A marked number in `README.md` or a page in `docs/` no longer matches its source. |
+| Trace (CI job `trace`) | A planted row is not found, a row with nothing planted is reported, or a planted or decoy margin does not hold. |
+| Headroom (CI job `trace`) | A load form's clean twin is too busy at a judged step's rate. |
+| Load (CI jobs `load` and `load-long`) | A planted step is not found, a margin does not hold, or the planted twin fails or refuses a request in a form that does not expect failures. |
+| Release gate (`scripts/release-gate.sh`, and CI job `release-gate` on a tag) | Any of the last five runs is not green, two trace reports differ in anything not listed as measured, a planted row is missing or reads "timing unreliable", or a fit does not hold. |
+
+The first nine gates run in `npm test`, and CI's `test` job runs `npm test`. CI runs on every push to `main` and every pull request, except those that change only Markdown, and on every pushed `v*` tag.
