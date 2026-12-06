@@ -15,7 +15,8 @@
 # case-insensitive extended regular expression per line; blank lines and lines
 # starting with # are ignored. Lines starting with "private " name a path that
 # must never be committed: the path itself, or anything under it when it is a
-# prefix such as ".cache/". This is the format KERCKHOFFS reads too. Without
+# prefix such as ".cache/", at any depth of the tree and in any letter case.
+# This is the format KERCKHOFFS reads too. Without
 # the file the content scan is skipped, with a notice; the built-in path
 # refusals below still run.
 #
@@ -32,8 +33,8 @@
 #
 # The hooks in scripts/hooks call it; run scripts/setup.sh once per clone to
 # enable them. Whether or not the terms file exists, no commit may hold a
-# private terms file (or a link to it, or a backup of it), the private
-# instructions file or the private settings folder.
+# private terms file (or a link to it, or a backup of it). Every other private
+# path is a "private" line in the terms file.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -42,10 +43,8 @@ mode=${1:-}
 
 # Paths no commit may hold at any depth, whatever the terms file says or
 # whether it exists: any private terms file, its link or backups
-# (private-terms, .erlang-private-terms, private-terms.bak1), the private
-# instructions file and the private settings folder. Written as character
-# classes so this file does not name them. The same list as KERCKHOFFS's.
-always_private='(^|/)([^/]*-)?private-terms|(^|/)CL[A]UDE(\.local)?\.md$|(^|/)\.cl[a]ude/'
+# (private-terms, .erlang-private-terms, private-terms.bak1).
+always_private='(^|/)([^/]*-)?private-terms'
 
 terms=""
 private=""
@@ -61,7 +60,7 @@ else
   patterns=$(grep -v -E '^[[:space:]]*(#|$)' "$terms_file" | grep -v -E '^private ' || true)
   subjects=$(grep -E '^[[:space:]]*subject[[:space:]]+' <<< "$patterns" | sed -E 's/^[[:space:]]*subject[[:space:]]+//' || true)
   authorship=$(grep -v -E '^[[:space:]]*subject[[:space:]]+' <<< "$patterns" || true)
-  private=$(grep -E '^private ' "$terms_file" | sed -e 's/^private //' || true)
+  private=$(grep -E '^private ' "$terms_file" | sed -e 's/^private //' | tr '[:upper:]' '[:lower:]' || true)
 fi
 
 failed=0
@@ -111,15 +110,16 @@ scan() {
 # Check a path against the built-in private paths and the "private" lines.
 # $2, if given, labels the report.
 check_path() {
-  local path=$1 label=${2:-$1} p
+  local path=$1 label=${2:-$1} p lower
   if printf '%s\n' "$path" | grep -q -i -E "$always_private"; then
     fail "$label is private and must not be committed"
     return 0
   fi
   [[ -n $private ]] || return 0
+  lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
   while IFS= read -r p; do
     [[ -n $p ]] || continue
-    if [[ $path == "$p" || $path == "$p"* ]]; then
+    if [[ $lower == "$p"* || $lower == */"$p"* ]]; then
       fail "$label is private and must not be committed"
       return 0
     fi
