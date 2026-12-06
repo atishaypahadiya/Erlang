@@ -49,7 +49,7 @@ The output of `node bin/erlang.js fixtures/L07-no-timeout/planted`, run from a c
 
 ## Part of a set
 
-Three verifiers for your web app. [Itten](https://github.com/atishaypahadiya/Itten) verifies the design. Kerckhoffs verifies the security. Erlang verifies the load. Run one, or run all three. One format. One step in CI.
+Three verifiers for your web app. [Itten](https://github.com/atishaypahadiya/Itten) verifies the design. [Kerckhoffs](https://github.com/atishaypahadiya/Kerckhoffs) verifies the security. Erlang verifies the load. Run one, or run all three. One format. One step in CI.
 
 ## Docs
 
