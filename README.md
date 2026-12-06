@@ -2,7 +2,7 @@
 
 Load verification for Node.js services.
 
-Erlang reads your service and finds the code that breaks under load: timeouts, queries, limits and pools, checked line by line.
+Erlang checks the services coding agents write. It reads your service and finds the code that breaks under load: timeouts, queries, limits and pools, checked line by line.
 
 ```sh
 node bin/erlang.js ./my-service
