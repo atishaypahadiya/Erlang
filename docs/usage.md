@@ -58,3 +58,17 @@ Errors and warnings fail a run. Info never does.
 
 - Today: the fixtures plant every defect in one twin and fix it in the other, and two harnesses confirm the static checks on those twins, one by counting what each request does and one under load. A release gate decides whether a commit can be tagged.
 - Next: a script that derives the coverage table in [numbers](numbers.md) from fingerprints and fails on a planted defect that a mode neither finds nor explains; a wider margin for one thin timing row (L09's signup); the load judge checking error statuses and agreement across repeats, as the trace does; and corrections to two fixture notes. None of this is built.
+
+## In CI
+
+Add Erlang to a workflow as one step after checkout. The step exits with Erlang's exit code, so failing findings fail the job, and it uploads the report as an artifact.
+
+```yaml
+steps:
+  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  - uses: atishaypahadiya/Erlang@dc1d6565919aad0a350af98cdac0d6c3a22ea2a7
+    with:
+      path: ./my-service
+```
+
+`path` is the service directory. `node-version` sets the Node.js version, 22 by default, and `name` names the artifact.
