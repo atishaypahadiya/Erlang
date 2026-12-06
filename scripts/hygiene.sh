@@ -32,8 +32,8 @@
 #
 # The hooks in scripts/hooks call it; run scripts/setup.sh once per clone to
 # enable them. Whether or not the terms file exists, no commit may hold a
-# private terms file (or a link to it, or a backup of it), the private
-# instructions file or the private settings folder.
+# private terms file (or a link to it, or a backup of it). Every other private
+# path is a "private" line in the terms file.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -42,10 +42,8 @@ mode=${1:-}
 
 # Paths no commit may hold at any depth, whatever the terms file says or
 # whether it exists: any private terms file, its link or backups
-# (private-terms, .erlang-private-terms, private-terms.bak1), the private
-# instructions file and the private settings folder. Written as character
-# classes so this file does not name them. The same list as KERCKHOFFS's.
-always_private='(^|/)([^/]*-)?private-terms|(^|/)CL[A]UDE(\.local)?\.md$|(^|/)\.cl[a]ude/'
+# (private-terms, .erlang-private-terms, private-terms.bak1).
+always_private='(^|/)([^/]*-)?private-terms'
 
 terms=""
 private=""
