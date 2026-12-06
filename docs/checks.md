@@ -1,0 +1,38 @@
+# Checks
+
+```mermaid
+flowchart LR
+  project[A Node.js project] --> static[Static checks]
+  twins[Erlang's own fixture twins] --> static
+  twins --> trace[Trace harness]
+  twins --> load[Load harness]
+  static --> report[A report of findings with suggested fixes]
+  trace --> treports[Trace reports]
+  load --> lreports[Load reports]
+  treports --> gate[Release gate]
+```
+
+Only the static checks run on a project Erlang has never seen. The trace and load harnesses run only on Erlang's own twins, so they support no claim about outside code.
+
+## Static checks
+
+There are <!--n:checks-->15<!--/n--> checks. Each reads source and configuration only, and each finding comes with a suggested fix, either complete edits or the places to change with a note. Erlang never applies a fix.
+
+- **`no-timeout`** (TMO-01): outbound calls that nothing bounds in time, through fetch, axios, got, `node:http`, `node:https` and `pg`.
+- **`n-plus-one`** (DAT-01) and **`per-row-writes`** (DAT-02): a query or a write sent once per item of a list, in code a request handler reaches, through `pg` or Prisma.
+- **`unbounded-query`** (STB-04): a list read with no limit, or with a page size the client chooses and nothing caps.
+- **`missing-index`** (DAT-03): columns that queries filter, join or sort on, and foreign keys, with no index in the SQL migrations or `schema.prisma`.
+- **`oversized-payload`** (DAT-04, DAT-08, DAT-09): `SELECT *` in a statement that can return many rows, an app that sends responses uncompressed, and page code that calls its own service once per item.
+- **`retry-policy`** (RTY-01, RTY-02, RTY-03, RTY-06) and **`retry-budget`** (RTY-05): retries with no cap, no backoff or no jitter, retries of replies that cannot succeed, retries stacked at several layers, and retries that nothing limits across requests.
+- **`pool-sizing`** (CAP-08, OVL-11): pools that, across every process the Compose, Kubernetes or PM2 files start, can open more connections than the database accepts, and a pool made per request.
+- **`pool-exhaustion`** (STB-08, STB-09): a connection not released on every path, or held while the code waits on another service.
+- **`blocking-work`** (OVL-12): synchronous calls that hold up the request thread, such as `crypto.pbkdf2Sync`, `*Sync` functions of `node:fs` and `node:zlib`, and bcryptjs at a cost of 10 or more.
+- **`memory-growth`** (STB-05): a module-level collection that requests add to and nothing removes from.
+- **`no-cache`** (DAT-06): a read repeated with the same arguments, and, as info, a whole-table aggregate behind a GET with nothing in front of it.
+- **`cold-start`** (STB-10): a value every request depends on, built by the first request that needs it instead of at startup.
+- **`no-load-shedding`** (OVL-02, OVL-03): a server with nothing that caps the requests in flight.
+
+The rules are in `reference/`, which holds <!--n:rules-->70<!--/n--> rules in <!--n:rule-files-->7<!--/n--> files with their sources. The checks cover the ones named above.
+
+- **Limits of the stack.** Erlang reads Node.js only. Database access is read through `pg` and Prisma, and Drizzle is not read. Request handlers are found in Express, Fastify, `node:http` and Next.js code only.
+- **Configuration.** An `erlang.config.json` at the root of `<dir>` can exclude paths, name entry points Erlang cannot find, name tables that stay small, give the database's `max_connections`, and name a warm-up route.
