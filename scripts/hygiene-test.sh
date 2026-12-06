@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Tests scripts/hygiene.sh's per-repository allowlist (.private-terms-allow) in
-# every mode: staged, message, all and history. Each case builds a scratch git
-# repository under dist/hygiene-test/ with a terms file of made-up terms, so no
-# real term appears here:
+# every mode: staged, message, all and history, and its "private" lines in the
+# modes that read paths. Each case builds a scratch git repository under
+# dist/hygiene-test/ with a terms file of made-up terms, so no real term
+# appears here:
 #   subject zorblax         a bare name, which a repository may allow
 #   made by zorbot          an authorship pattern, which none may
+#   private secrets/        a path no commit may hold
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -98,6 +100,28 @@ case_ allow-unknown-subject 'quuxle' "notes on $SUBJECT" fail 'matches a private
 # The allow file is committable: it is not a private path.
 dir=$(repo committable "$SUBJECT")
 run "$dir" all; expect 'the committed .private-terms-allow is not refused as a private path' pass
+
+# private_case <name> <path to add> <pass|fail>
+private_case() {
+  local name=$1 path=$2 want=$3 needle=''
+  [[ $want == pass ]] || needle='is private and must not be committed'
+  local dir
+  dir=$(repo "$name")
+  mkdir -p "$dir/$(dirname "$path")"
+  printf 'x\n' > "$dir/$path"
+  git_ -C "$dir" add "$path"
+  run "$dir" staged; expect "$name: staged" "$want" "$needle"
+  git_ -C "$dir" commit -q -m 'adds a file'
+  run "$dir" all; expect "$name: all" "$want" "$needle"
+  run "$dir" history main; expect "$name: history" "$want" "$needle"
+}
+
+echo
+echo 'A private line: refused at any depth and in any letter case'
+private_case private-root 'secrets/x' fail
+private_case private-nested 'a/b/secrets/x' fail
+private_case private-case 'SECRETS/x' fail
+private_case private-absent 'notes/x' pass
 
 echo
 if [[ $failed -eq 0 ]]; then echo 'every hygiene case holds'; else echo 'hygiene cases FAILED'; fi

@@ -15,7 +15,8 @@
 # case-insensitive extended regular expression per line; blank lines and lines
 # starting with # are ignored. Lines starting with "private " name a path that
 # must never be committed: the path itself, or anything under it when it is a
-# prefix such as ".cache/". This is the format KERCKHOFFS reads too. Without
+# prefix such as ".cache/", at any depth of the tree and in any letter case.
+# This is the format KERCKHOFFS reads too. Without
 # the file the content scan is skipped, with a notice; the built-in path
 # refusals below still run.
 #
@@ -59,7 +60,7 @@ else
   patterns=$(grep -v -E '^[[:space:]]*(#|$)' "$terms_file" | grep -v -E '^private ' || true)
   subjects=$(grep -E '^[[:space:]]*subject[[:space:]]+' <<< "$patterns" | sed -E 's/^[[:space:]]*subject[[:space:]]+//' || true)
   authorship=$(grep -v -E '^[[:space:]]*subject[[:space:]]+' <<< "$patterns" || true)
-  private=$(grep -E '^private ' "$terms_file" | sed -e 's/^private //' || true)
+  private=$(grep -E '^private ' "$terms_file" | sed -e 's/^private //' | tr '[:upper:]' '[:lower:]' || true)
 fi
 
 failed=0
@@ -109,15 +110,16 @@ scan() {
 # Check a path against the built-in private paths and the "private" lines.
 # $2, if given, labels the report.
 check_path() {
-  local path=$1 label=${2:-$1} p
+  local path=$1 label=${2:-$1} p lower
   if printf '%s\n' "$path" | grep -q -i -E "$always_private"; then
     fail "$label is private and must not be committed"
     return 0
   fi
   [[ -n $private ]] || return 0
+  lower=$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')
   while IFS= read -r p; do
     [[ -n $p ]] || continue
-    if [[ $path == "$p" || $path == "$p"* ]]; then
+    if [[ $lower == "$p"* || $lower == */"$p"* ]]; then
       fail "$label is private and must not be committed"
       return 0
     fi
