@@ -20,6 +20,9 @@
 # the file the content scan is skipped, with a notice; the built-in path
 # refusals below still run.
 #
+# A line is matched as written and again with regex metacharacters removed,
+# so a term split by a bracket, an escape or a group is refused like the term.
+#
 # Writing about automated tools as a subject is fine; the terms should match
 # claims of authorship (trailers, "generated with ...") and nothing broader.
 # Lines starting with "subject " are the exception: bare names banned even as
@@ -93,18 +96,31 @@ if [[ -f $terms_file ]]; then
   [[ -n $allowed ]] || terms=$(printf '%s\n%s\n' "$authorship" "$subjects" | grep -v -E '^$' || true)
 fi
 
+# A term spelled with a bracket, an escape or a group inside it ("zor[b]lax",
+# "zorbl\ax") is a pattern for the term, and a way to write it past the list.
+# Each line is matched twice: as written, and with these characters removed
+# (a counted repeat such as {1} goes whole, digits included).
+split_chars='s/{[0-9,]*}//g; s/[][(){}|\\^$.*+?]//g'
+
 # Report each matching line of the text on stdin, labelled with $1. Callers
 # redirect into it rather than pipe, so that fail runs in this shell.
 scan() {
   local label=$1
   [[ -n $terms ]] || { cat > /dev/null; return 0; }
-  local hits
-  hits=$(grep -n -i -E -f <(printf '%s\n' "$terms") || true)
+  local text hits joined n
+  text=$(cat)
+  hits=$(grep -n -i -E -f <(printf '%s\n' "$terms") <<< "$text" || true)
   if [[ -n $hits ]]; then
     while IFS= read -r hit; do
       fail "$label:${hit%%:*} matches a private term: ${hit#*:}"
     done <<< "$hits"
   fi
+  joined=$(LC_ALL=C sed -e "$split_chars" <<< "$text" | grep -n -i -E -f <(printf '%s\n' "$terms") | cut -d: -f1 || true)
+  [[ -n $joined ]] || return 0
+  while IFS= read -r n; do
+    grep -q -E "^$n:" <<< "$hits" && continue
+    fail "$label:$n matches a private term with its regex metacharacters removed: $(sed -n "${n}p" <<< "$text")"
+  done <<< "$joined"
 }
 
 # Check a path against the built-in private paths and the "private" lines.

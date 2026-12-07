@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests scripts/hygiene.sh's per-repository allowlist (.private-terms-allow) in
 # every mode: staged, message, all and history, and its "private" lines in the
-# modes that read paths. Each case builds a scratch git repository under
+# modes that read paths, and its second match of each line with regex
+# metacharacters removed. Each case builds a scratch git repository under
 # dist/hygiene-test/ with a terms file of made-up terms, so no real term
 # appears here:
 #   subject zorblax         a bare name, which a repository may allow
@@ -122,6 +123,23 @@ private_case private-root 'secrets/x' fail
 private_case private-nested 'a/b/secrets/x' fail
 private_case private-case 'SECRETS/x' fail
 private_case private-absent 'notes/x' pass
+
+echo
+echo 'A term split by regex metacharacters: refused like the term'
+split='with its regex metacharacters removed'
+case_ split-bracket '' 'notes on zor[b]lax' fail "$split"
+case_ split-bracket-first '' 'notes on [z]orblax' fail "$split"
+case_ split-escape '' 'notes on zorbl\ax' fail "$split"
+case_ split-group '' 'notes on zor(bl)ax' fail "$split"
+case_ split-alternation '' 'notes on (z|Z)orblax' fail "$split"
+case_ split-dot-star '' 'notes on z.o*r+b?lax' fail "$split"
+case_ split-braces '' 'notes on zor{1}bl^a$x' fail "$split"
+case_ split-upper '' 'notes on ZOR[B]LAX' fail "$split"
+case_ split-authorship '' 'this was made by zor[b]ot' fail "$split"
+case_ split-authorship-words '' 'this was m[a]de by z.orbot' fail "$split"
+case_ split-allowed "$SUBJECT" 'notes on zor[b]lax' pass
+case_ split-allowed-authorship "$SUBJECT" 'this was made by zor[b]ot' fail "$split"
+case_ split-near-miss '' 'notes on zor[b]lox and items[i]' pass
 
 echo
 if [[ $failed -eq 0 ]]; then echo 'every hygiene case holds'; else echo 'hygiene cases FAILED'; fi
