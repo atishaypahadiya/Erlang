@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests scripts/hygiene.sh's per-repository allowlist (.private-terms-allow) in
 # every mode: staged, message, all and history, and its "private" lines in the
-# modes that read paths, and its second match of each line with regex
+# modes that read paths, its scan of files git calls binary, and its second match of each line with regex
 # metacharacters removed. Each case builds a scratch git repository under
 # dist/hygiene-test/ with a terms file of made-up terms, so no real term
 # appears here:
@@ -166,6 +166,48 @@ printf 'notes on zor[b]lax\n' > "$dir/old.txt"
 git_ -C "$dir" add old.txt
 run "$dir" staged; expect 'baseline: the listed blob itself, staged again, is refused' fail 'matches a private term'
 unset HYGIENE_BASELINE
+
+# binary_case <name> <printf format of the file's bytes> <pass|fail> [needle]
+binary_case() {
+  local name=$1 bytes=$2 want=$3 needle=${4:-}
+  local dir
+  dir=$(repo "$name")
+  # shellcheck disable=SC2059
+  printf "$bytes" > "$dir/blob.txt"
+  git_ -C "$dir" add blob.txt
+  [[ $(git_ -C "$dir" diff --cached --numstat -- blob.txt | cut -f1) == - ]] || { echo "FAIL  $name: git does not call the file binary"; failed=1; }
+  run "$dir" staged; expect "$name: staged" "$want" "$needle"
+  git_ -C "$dir" commit -q -m 'adds a file'
+  run "$dir" all; expect "$name: all" "$want" "$needle"
+  run "$dir" history main; expect "$name: history" "$want" "$needle"
+}
+
+echo
+echo 'A file git calls binary: scanned as bytes all the same'
+binary_case binary-nul-first-line 'first\000line\nnotes on zorblax\n' fail 'matches a private term'
+binary_case binary-nul-same-line 'a\000b notes on zorblax\n' fail 'matches a private term'
+binary_case binary-nul-inside-term 'notes on zor\000blax\n' fail 'matches a private term'
+binary_case binary-nul-split 'first\000line\nnotes on zor[b]lax\n' fail 'with its regex metacharacters removed'
+binary_case binary-wide 'z\000o\000r\000b\000l\000a\000x\000\n\000' fail 'matches a private term'
+binary_case binary-high-bytes '\211PNG\r\n\032\n\000\000\000\rtEXtComment\000made by zorbot\377\330\000' fail 'matches a private term'
+binary_case binary-authorship 'x\000\nthis was made by zorbot\n' fail 'matches a private term'
+binary_case binary-clean '\211PNG\r\n\032\n\000\000\000\rIHDR\000\001\377\376zorb\000lox\n' pass
+
+echo
+echo 'The allow list is the committed one, never the working tree'
+dir=$(repo allow-working-tree)
+printf '%s\n' "$SUBJECT" > "$dir/.private-terms-allow"
+printf 'notes on %s\n' "$SUBJECT" > "$dir/notes.txt"
+git_ -C "$dir" add notes.txt
+run "$dir" staged; expect 'allow: an uncommitted allow file allows nothing' fail 'matches a private term'
+git_ -C "$dir" add .private-terms-allow
+git_ -C "$dir" commit -q -m 'allows itself'
+run "$dir" history main; expect 'allow: with no origin/main, the allow file at HEAD counts' pass
+git_ -C "$dir" update-ref refs/remotes/origin/main 'HEAD~1'
+run "$dir" history main; expect 'allow: origin/main has no allow file, so a commit cannot allow itself' fail 'matches a private term'
+run "$dir" all; expect 'allow: nor in all mode' fail 'matches a private term'
+git_ -C "$dir" update-ref refs/remotes/origin/main HEAD
+run "$dir" history main; expect 'allow: once origin/main holds the allow file, it counts' pass
 
 echo
 if [[ $failed -eq 0 ]]; then echo 'every hygiene case holds'; else echo 'hygiene cases FAILED'; fi
