@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests scripts/hygiene.sh's per-repository allowlist (.private-terms-allow) in
 # every mode: staged, message, all and history, and its "private" lines in the
-# modes that read paths. Each case builds a scratch git repository under
+# modes that read paths, and its second match of each line with regex
+# metacharacters removed. Each case builds a scratch git repository under
 # dist/hygiene-test/ with a terms file of made-up terms, so no real term
 # appears here:
 #   subject zorblax         a bare name, which a repository may allow
@@ -122,6 +123,49 @@ private_case private-root 'secrets/x' fail
 private_case private-nested 'a/b/secrets/x' fail
 private_case private-case 'SECRETS/x' fail
 private_case private-absent 'notes/x' pass
+
+echo
+echo 'A term split by regex metacharacters: refused like the term'
+split='with its regex metacharacters removed'
+case_ split-bracket '' 'notes on zor[b]lax' fail "$split"
+case_ split-bracket-first '' 'notes on [z]orblax' fail "$split"
+case_ split-escape '' 'notes on zorbl\ax' fail "$split"
+case_ split-group '' 'notes on zor(bl)ax' fail "$split"
+case_ split-alternation '' 'notes on (z|Z)orblax' fail "$split"
+case_ split-dot-star '' 'notes on z.o*r+b?lax' fail "$split"
+case_ split-braces '' 'notes on zor{1}bl^a$x' fail "$split"
+case_ split-upper '' 'notes on ZOR[B]LAX' fail "$split"
+case_ split-authorship '' 'this was made by zor[b]ot' fail "$split"
+case_ split-authorship-words '' 'this was m[a]de by z.orbot' fail "$split"
+case_ split-allowed "$SUBJECT" 'notes on zor[b]lax' pass
+case_ split-allowed-authorship "$SUBJECT" 'this was made by zor[b]ot' fail "$split"
+case_ split-near-miss '' 'notes on zor[b]lox and items[i]' pass
+
+echo
+echo 'A baseline: history skips exactly the listed blobs'
+dir=$(repo baseline)
+printf 'notes on zor[b]lax\n' > "$dir/old.txt"
+git_ -C "$dir" add old.txt
+git_ -C "$dir" commit -q -m 'an old version'
+old=$(git_ -C "$dir" rev-parse HEAD:old.txt)
+printf 'nothing to see\n' > "$dir/old.txt"
+git_ -C "$dir" commit -q -a -m 'the line goes'
+base="$OUT/baseline-list"
+run "$dir" history main; expect 'baseline: the old blob fails with no baseline' fail 'matches a private term'
+printf '# kept in history\n%s  the old version\n' "$old" > "$base"
+export HYGIENE_BASELINE="$base"
+run "$dir" history main; expect 'baseline: full history passes with the old blob listed' pass '1 baseline blob(s) skipped'
+printf 'notes on zor[b]lax\nand more\n' > "$dir/old.txt"
+git_ -C "$dir" add old.txt
+run "$dir" staged; expect 'baseline: the line back in a new version, staged' fail 'matches a private term'
+git_ -C "$dir" commit -q -m 'the line comes back'
+run "$dir" history main; expect 'baseline: a new commit bringing the line back fails history' fail 'matches a private term'
+run "$dir" all; expect 'baseline: and fails all' fail 'matches a private term'
+git_ -C "$dir" rm -q old.txt; git_ -C "$dir" commit -q -m 'gone again'
+printf 'notes on zor[b]lax\n' > "$dir/old.txt"
+git_ -C "$dir" add old.txt
+run "$dir" staged; expect 'baseline: the listed blob itself, staged again, is refused' fail 'matches a private term'
+unset HYGIENE_BASELINE
 
 echo
 if [[ $failed -eq 0 ]]; then echo 'every hygiene case holds'; else echo 'hygiene cases FAILED'; fi
