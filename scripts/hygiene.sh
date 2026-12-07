@@ -23,6 +23,10 @@
 # A line is matched as written and again with regex metacharacters removed,
 # so a term split by a bracket, an escape or a group is refused like the term.
 #
+# History mode skips the blobs listed in a baseline kept outside the
+# repository (HYGIENE_BASELINE, or ~/.config/specialists/baselines/<name of
+# the repository folder, lowercased>); every other blob is checked.
+#
 # Writing about automated tools as a subject is fine; the terms should match
 # claims of authorship (trailers, "generated with ...") and nothing broader.
 # Lines starting with "subject " are the exception: bare names banned even as
@@ -64,6 +68,18 @@ else
   subjects=$(grep -E '^[[:space:]]*subject[[:space:]]+' <<< "$patterns" | sed -E 's/^[[:space:]]*subject[[:space:]]+//' || true)
   authorship=$(grep -v -E '^[[:space:]]*subject[[:space:]]+' <<< "$patterns" || true)
   private=$(grep -E '^private ' "$terms_file" | sed -e 's/^private //' | tr '[:upper:]' '[:lower:]' || true)
+fi
+
+# Blob ids the history scan skips: old file versions that hold a line the
+# check refuses now and that stay in history. The list lives outside the
+# repository, one id per line, # starting a comment. Only history mode reads
+# it, so the same content staged for a new commit is still refused.
+baseline_file=${HYGIENE_BASELINE:-$HOME/.config/specialists/baselines/$(basename "$root" | tr '[:upper:]' '[:lower:]')}
+baseline=" "
+if [[ -f $baseline_file ]]; then
+  while read -r id _; do
+    [[ $id =~ ^[0-9a-f]{40}$ ]] && baseline="$baseline$id "
+  done < "$baseline_file"
 fi
 
 failed=0
@@ -176,6 +192,7 @@ case $mode in
     commits=$(git rev-list "$revs")
     [[ -n $commits ]] || { echo "hygiene: no commits in $revs" >&2; exit 0; }
     seen=" "
+    skipped=0
     while IFS= read -r hash; do
       short=${hash:0:7}
       scan "commit $short message" < <(git log -1 --format=%B "$hash")
@@ -187,12 +204,13 @@ case $mode in
         # Scan each distinct content once, under the first commit that has it.
         [[ $seen == *" $blob "* ]] && continue
         seen="$seen$blob "
+        if [[ $baseline == *" $blob "* ]]; then skipped=$((skipped + 1)); continue; fi
         if git cat-file blob "$blob" | grep -q -I ''; then
           scan "$short:$path" < <(git cat-file blob "$blob")
         fi
       done < <(git ls-tree -r -z "$hash")
     done <<< "$commits"
-    echo "hygiene: history of $revs checked ($(printf '%s\n' "$commits" | wc -l | tr -d ' ') commits)" >&2
+    echo "hygiene: history of $revs checked ($(printf '%s\n' "$commits" | wc -l | tr -d ' ') commits; $skipped baseline blob(s) skipped)" >&2
     ;;
   *)
     echo "usage: hygiene.sh staged | message <file> | all | history [revs]" >&2

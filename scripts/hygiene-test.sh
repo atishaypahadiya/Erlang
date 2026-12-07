@@ -142,5 +142,31 @@ case_ split-allowed-authorship "$SUBJECT" 'this was made by zor[b]ot' fail "$spl
 case_ split-near-miss '' 'notes on zor[b]lox and items[i]' pass
 
 echo
+echo 'A baseline: history skips exactly the listed blobs'
+dir=$(repo baseline)
+printf 'notes on zor[b]lax\n' > "$dir/old.txt"
+git_ -C "$dir" add old.txt
+git_ -C "$dir" commit -q -m 'an old version'
+old=$(git_ -C "$dir" rev-parse HEAD:old.txt)
+printf 'nothing to see\n' > "$dir/old.txt"
+git_ -C "$dir" commit -q -a -m 'the line goes'
+base="$OUT/baseline-list"
+run "$dir" history main; expect 'baseline: the old blob fails with no baseline' fail 'matches a private term'
+printf '# kept in history\n%s  the old version\n' "$old" > "$base"
+export HYGIENE_BASELINE="$base"
+run "$dir" history main; expect 'baseline: full history passes with the old blob listed' pass '1 baseline blob(s) skipped'
+printf 'notes on zor[b]lax\nand more\n' > "$dir/old.txt"
+git_ -C "$dir" add old.txt
+run "$dir" staged; expect 'baseline: the line back in a new version, staged' fail 'matches a private term'
+git_ -C "$dir" commit -q -m 'the line comes back'
+run "$dir" history main; expect 'baseline: a new commit bringing the line back fails history' fail 'matches a private term'
+run "$dir" all; expect 'baseline: and fails all' fail 'matches a private term'
+git_ -C "$dir" rm -q old.txt; git_ -C "$dir" commit -q -m 'gone again'
+printf 'notes on zor[b]lax\n' > "$dir/old.txt"
+git_ -C "$dir" add old.txt
+run "$dir" staged; expect 'baseline: the listed blob itself, staged again, is refused' fail 'matches a private term'
+unset HYGIENE_BASELINE
+
+echo
 if [[ $failed -eq 0 ]]; then echo 'every hygiene case holds'; else echo 'hygiene cases FAILED'; fi
 exit "$failed"
