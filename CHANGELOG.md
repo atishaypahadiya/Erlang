@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+Erlang now runs as one step in your CI.
+
+- **GitHub Action.** Add Erlang to a workflow with one `uses:` step. It scans the path you give it, uploads the report as an artifact, and fails the job when Erlang reports failing findings. See [In CI](docs/usage.md#in-ci).
+- **Front page.** The README is a short front page, and the detail lives in `docs/`.
+- **Wording.** Erlang is a verifier for the services coding agents write: it verifies the load, beside Itten for the design and Kerckhoffs for the security.
+- **Commit hygiene.** The hygiene check reads every file as bytes, catches a listed term split by regex characters, and refuses private paths at any depth and in any letter case.
+
+The checks, the harnesses and the judges are the same as in 0.1.0.
+
 ## 0.1.0
 
 The first release. Built and fixture-tested on Erlang's own fixtures (L01a to L13), which plant 86 defects: the static checks find all 86; the trace finds 65, with 2 documented expected misses and 19 it does not exercise; the load forms find 33, with 1 documented expected miss and 52 they do not exercise. No clean twin reports anything. Recall and precision are 1.00 in each mode, stated over the defects that mode exercises and excluding the documented expected misses, on five consecutive CI runs whose trace reports agree. Nothing is claimed for code outside the fixtures; the held-out set has not been planted or scored. finding/1 and report/1 come from a pinned copy of the shared core, to be re-pinned when it gains expected rows.

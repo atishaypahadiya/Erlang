@@ -1,10 +1,10 @@
 # Numbers
 
-These pages describe version <!--n:version-->0.1.0<!--/n-->, as tagged.
+These pages describe version <!--n:version-->0.2.0<!--/n-->, as tagged.
 
 A number written with a marker in the source of `README.md` or of a page in `docs/` is compared with its source by `scripts/readme-numbers.js`, which `npm test` runs, so CI's `test` job fails when one drifts. Each table says which of its numbers are checked that way.
 
-The release gate's result on the tagged commit is in [release gate](release-gate.md).
+The release gate's result on the v0.1.0 commit is in [release gate](release-gate.md).
 
 ## The fixtures
 
