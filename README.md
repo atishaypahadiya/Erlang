@@ -55,6 +55,7 @@ Three verifiers for your web app. [Itten](https://github.com/atishaypahadiya/Itt
 
 - [Usage](docs/usage.md): commands, exit codes and the report format.
 - [Checks](docs/checks.md): what each check reads and the rule behind it.
+- [Reference](docs/reference/README.md): commands, thresholds, exit codes and output, generated from the source.
 - [Harnesses](docs/harnesses.md): the trace and load runs that confirm the checks.
 - [Timing rules](docs/timing-rules.md): how timed verdicts stay stable across machines.
 - [Release gate](docs/release-gate.md): what a commit passes before a tag.
