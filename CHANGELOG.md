@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Reference pages.** `docs/reference/` lists the commands, thresholds, exit codes, output and config. The pages are generated from the source, and `npm test` fails when they drift.
-- **Docs checks.** Every push runs markdownlint, four Vale styles, a link check and the blocks a page marks to run, in a `docs` workflow of its own.
+- **Docs checks.** Every push runs markdownlint, four Vale styles, a link check and the blocks a page marks to run, in a `docs` workflow of its own. It also renders each page through GitHub's Markdown API and parses each mermaid diagram.
 - **Recorded evidence.** `docs/explanation.md` explains how Erlang works, and `docs/evidence/umami.json` records one static run of v0.2.0 on an outside project.
 
 ## 0.2.0

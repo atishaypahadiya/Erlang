@@ -1,6 +1,6 @@
 # Name
 
-Decided 17 November 2026: the name stays **Erlang**, after A. K. Erlang (1878–1929), who "invented the fields of traffic engineering and queueing theory" (S6 in `reference/SOURCES.md`) with his papers of 1909 and 1917 (S4, S5). It matches the set's convention: a dead scientist whose work is the specialist's domain, as Itten is for colour and Kerckhoffs for cryptography.
+Decided 17 November 2026: the name stays **Erlang**.
 
 The name collides with the Erlang programming language and its runtime, Erlang/OTP. The decisions below keep the two apart wherever a user could confuse them.
 
@@ -9,7 +9,7 @@ The name collides with the Erlang programming language and its runtime, Erlang/O
 | Where | Name | Notes |
 |---|---|---|
 | README title | `Erlang` | |
-| Disambiguation | "Named after A. K. Erlang; not the Erlang programming language." | One line, directly under the title. |
+| Disambiguation | "Not the Erlang programming language." | One line, directly under the title. |
 | npm package | `@atishaypahadiya/erlang` | When published. Scoped, because the unscoped `erlang` is taken (below). Unpublished as of 17 November 2026: the registry returns 404 for it. |
 | Command | `erlang` | Matches the set's convention (`kerckhoffs`, `itten`). Checked against Erlang/OTP's commands below. |
 
