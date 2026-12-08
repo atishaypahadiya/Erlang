@@ -20,6 +20,7 @@
     },
     {
       "id": "past",
+      "cleanFailures": "Load shedding: past the knee the clean twin refuses the excess at once with 503; the refusals are the fix.",
       "method": "GET",
       "path": "/orders/1",
       "route": "/orders/:id",

@@ -858,7 +858,7 @@ async function runK6(k6, app, step, base, caps) {
   // The step's own requests: with a background scenario, http_reqs counts
   // both, so the step's are its four outcomes.
   const own = count('erlang_ok') + count('erlang_late') + count('erlang_refused') + count('erlang_failed');
-  const counts = { requests: step.background ? own : count('http_reqs'), ok: count('erlang_ok'), late: count('erlang_late'), refused: count('erlang_refused'), failed: count('erlang_failed'), dropped: count('dropped_iterations'), wireBytes: count('data_received') };
+  const counts = { requests: step.background ? own : count('http_reqs'), ok: count('erlang_ok'), late: count('erlang_late'), refused: count('erlang_refused'), failed: count('erlang_failed'), ...(step.background ? { backgroundFailed: count('erlang_bg_failed') } : {}), dropped: count('dropped_iterations'), wireBytes: count('data_received') };
   const statements = step.measure?.includes('statements') ? readStats() : null;
   const loop = step.measure?.includes('loop') ? await app.probe('loop') : null;
   // The calls the stub received during the step, by host (attempts, L06).
