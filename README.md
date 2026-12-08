@@ -70,4 +70,4 @@ Three verifiers for your web app. [Itten](https://github.com/atishaypahadiya/Itt
 
 ## Licence
 
-The code is under the MIT License, in [LICENSE](LICENSE). The documents are under CC BY 4.0, in [docs/LICENSE](docs/LICENSE).
+The code is under the MIT License, in [LICENSE](LICENSE). The documents are under CC BY 4.0, in [docs/LICENSE](docs/LICENSE), [reference/LICENSE](reference/LICENSE) and [research/LICENSE](research/LICENSE).

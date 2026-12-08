@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This MIT licence covers the code: inspector/, scripts/, schema/, fixtures/,
-action.yml, .github/ and package.json. The documents are licensed under CC BY 4.0: ITTEN.md and
-README.md, and the folders reference/, protocol/, library/ and
-research/baselines/, each with its own LICENSE file. The fonts and icons
-in library/assets/ keep their own licences (SIL Open Font License 1.1 and
-ISC), in the file beside each.
