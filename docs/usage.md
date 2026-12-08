@@ -8,7 +8,7 @@ You give it the directory of a Node.js web service, and it gives back a report o
 
 The static checks need Node.js <!--n:node-->22<!--/n--> or later and one `npm install`, which fetches TypeScript <!--n:typescript-->6.0.3<!--/n-->. The trace harness also needs Docker. The load harness needs Docker and k6, which you install yourself; CI uses k6 <!--n:k6-->v2.3.0<!--/n-->.
 
-```
+```text
 npm install
 node bin/erlang.js <dir> [--out <file>]
 npm test
@@ -26,7 +26,7 @@ After cloning, run `scripts/setup.sh` once to enable the commit hooks.
 ## Exit codes and output format
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | The run is complete and has no failing findings. |
 | 1 | There are failing findings. |
 | 2 | The run was refused: the directory or its config cannot be read. |

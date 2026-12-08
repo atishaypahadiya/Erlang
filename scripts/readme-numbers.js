@@ -66,6 +66,11 @@ const ruleIds = new Set(readdirSync(join(ROOT, 'reference/rules')).flatMap((f) =
 const signup = match('CHANGELOG.md', /median ([\d.]+) ms on the Mac under macOS 27\.2 and ([\d.]+) ms under macOS 27\.3/);
 
 // key -> [value now, source]
+// One recorded run on a project outside the fixtures; where each finding's
+// code runs was read by hand.
+const umami = json('docs/evidence/umami.json');
+const runsIn = (w) => umami.findings.filter((x) => x.severity === 'error' && x.runsIn === w).length;
+
 const SOURCES = {
   version: [json('package.json').version, 'package.json, version'],
   node: [json('package.json').engines.node.replace(/^>=/, ''), 'package.json, engines.node'],
@@ -88,6 +93,15 @@ const SOURCES = {
   'load-found': [cLoad, 'CHANGELOG.md, the opening sentence (recorded)'],
   'load-misses': [loadMisses, 'fixtures/**/load/load.json, expectedMisses'],
   'load-none': [cLoadNone, 'CHANGELOG.md, the opening sentence (recorded)'],
+  'umami-files': [umami.files, 'docs/evidence/umami.json, files'],
+  'umami-handlers': [umami.handlers, 'docs/evidence/umami.json, handlers'],
+  'umami-seconds': [umami.seconds, 'docs/evidence/umami.json, seconds'],
+  'umami-errors': [umami.findings.filter((x) => x.severity === 'error').length, 'docs/evidence/umami.json, findings that are errors'],
+  'umami-infos': [umami.findings.filter((x) => x.severity === 'info').length, 'docs/evidence/umami.json, findings that are info'],
+  'umami-scripts': [runsIn('build or maintenance script'), 'docs/evidence/umami.json, errors in scripts'],
+  'umami-tests': [runsIn('test'), 'docs/evidence/umami.json, errors in tests'],
+  'umami-browser': [runsIn('browser'), 'docs/evidence/umami.json, errors in browser code'],
+  'umami-server': [runsIn('server'), 'docs/evidence/umami.json, errors in server code'],
   'gate-runs': [match('scripts/release-gate.sh', /^RUNS=(\d+)$/m)[1], 'scripts/release-gate.sh, RUNS'],
   repeats: [match('lib/timing.js', /export const MIN_REPEATS = (\d+);/)[1], 'lib/timing.js, MIN_REPEATS'],
   'headroom-max': [match('scripts/headroom/judge.js', /export const HEADROOM_MAX = ([\d.]+);/)[1], 'scripts/headroom/judge.js, HEADROOM_MAX'],

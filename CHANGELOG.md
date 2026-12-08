@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Reference pages.** `docs/reference/` lists the commands, thresholds, exit codes, output and config. The pages are generated from the source, and `npm test` fails when they drift.
+- **Docs checks.** Every push runs markdownlint, four Vale styles, a link check and the blocks a page marks to run, in a `docs` workflow of its own.
+- **Recorded evidence.** `docs/explanation.md` explains how Erlang works, and `docs/evidence/umami.json` records one static run of v0.2.0 on an outside project.
+
 ## 0.2.0
 
 Erlang now runs as one step in your CI.
@@ -157,9 +163,9 @@ A trace or load finding carries the values its message quotes: `erlang.values.me
 - **L09-5** (bcryptjs's asynchronous hash on every password change) is an expected miss of the trace: it yields between 100 ms slices, so its longest stretch is under the 70% share the trace requires. It is confirmed statically.
 - **L12** (load shedding) is testable only under load.
 - **The name in capitals.** Some printed messages still write the name as ERLANG. They change in a later release, so that the check and judge code scored for 0.1.0 is not edited before scoring.
-- **The trace and load judges differ** (an audit of 20 November 2026; no judge changed for 0.1.0). Each form's two harnesses measure different quantities with their own bars, so one can find a defect the other misses. The two marked **0.1.1** are to be fixed first.
-  - **0.1.1: error statuses.** The trace stops on any error status (400 or over) from a judged request; the load judge has no such check, so a twin that answers errors is judged on what it measured. Affects the load forms of L01a, L01b, L02, L03, L08, L09, L10, L11 and L13 (L12 has only its below-the-knee control). Since 0.1.0 a planted twin that fails requests, errors included, fails the fixture check, unless its form says failures belong to it; the clean twin's errors are not checked.
-  - **0.1.1: agreement across runs.** In the trace, a count must come out the same in every run, and a mix is reported as info. Under load, a count is the median of three repeats with no agreement check, so one odd repeat is outvoted. Affects the load forms of L01a, L01b, L02, L03, L04, L06, L07, L08, L10 and L13.
+- **The trace and load judges differ** (an audit of 20 November 2026; no judge changed for 0.1.0). Each form's two harnesses measure different quantities with their own bars, so one can find a defect the other misses. The two marked **for a later release** are to be fixed first.
+  - **Marked for a later release: error statuses.** The trace stops on any error status (400 or over) from a judged request; the load judge has no such check, so a twin that answers errors is judged on what it measured. Affects the load forms of L01a, L01b, L02, L03, L08, L09, L10, L11 and L13 (L12 has only its below-the-knee control). Since 0.1.0 a planted twin that fails requests, errors included, fails the fixture check, unless its form says failures belong to it; the clean twin's errors are not checked.
+  - **Marked for a later release: agreement across runs.** In the trace, a count must come out the same in every run, and a mix is reported as info. Under load, a count is the median of three repeats with no agreement check, so one odd repeat is outvoted. Affects the load forms of L01a, L01b, L02, L03, L04, L06, L07, L08, L10 and L13.
   - **In-between results:** the trace reports a count in its uncertain band as info; under load a step either clears or reports nothing. L01a, L01b, L02, L04.
   - **Linking to a static finding:** the trace needs the repeated statement on a source line; the load judge links on check, rule and route alone. L01a, L01b, L02, L03, L10.
   - **Severity:** under load a finding that is not linked to a static finding is always a warning; the trace takes the severity from the rule. It matters only for a decoy or an unresolved static finding. Every load form.
