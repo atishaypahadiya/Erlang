@@ -8,11 +8,14 @@
 #   5. Vale (.vale.ini, .vale/styles/Erlang), after a control page that each
 #      rule must flag, and a check that Files.yml lists the tracked tree's
 #      upper-case .md names;
-#   6. lychee finds no dead link (lychee.toml).
-# The tools are pinned in scripts/docs/package.json (markdownlint: npm ci
-# --prefix scripts/docs) and in CI's workflow (Vale, lychee). Locally a missing
-# tool is skipped with a message; with ERLANG_DOCS_REQUIRED=1, as CI sets it,
-# a missing tool fails the run. Lychee needs the network.
+#   6. lychee finds no dead link (lychee.toml);
+#   7. each page renders through gh api /markdown, and each mermaid block
+#      parses (render.mjs).
+# The tools are pinned in scripts/docs/package.json (markdownlint, mermaid,
+# jsdom: npm ci --prefix scripts/docs) and in CI's workflow (Vale, lychee).
+# Locally a missing tool is skipped with a message; with ERLANG_DOCS_REQUIRED=1,
+# as CI sets it, a missing tool fails the run. Lychee and the render need the
+# network, and the render needs gh, authenticated.
 #
 # Usage: scripts/docs/check.sh     exit 0 when every check holds or was skipped
 set -euo pipefail
@@ -80,6 +83,12 @@ if command -v lychee >/dev/null; then
   lychee --no-progress --config lychee.toml "${PAGES[@]}"
 else
   missing "lychee is not installed" lychee
+fi
+
+if [[ -d $TOOLS/mermaid ]] && command -v gh >/dev/null; then
+  node scripts/docs/render.mjs "${PAGES[@]}"
+else
+  missing "the render needs gh and scripts/docs's packages (npm ci --prefix scripts/docs)" render
 fi
 
 if (( ${#skipped[@]} )); then echo "docs: passed, with ${skipped[*]} skipped"; else echo "docs: every check passed"; fi
