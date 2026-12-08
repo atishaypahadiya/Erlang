@@ -63,7 +63,7 @@ const jobs = [...ci.slice(ci.indexOf('\njobs:')).matchAll(/^ {2}([a-z][a-z-]*):\
 const matrix = loadFormPaths.filter((p) => !p.startsWith('fixtures/L05-memory-growth/')).length;
 must(jobs.includes('load') && jobs.includes('load-long'), 'ci.yml no longer has the load and load-long jobs the job count assumes');
 const ruleIds = new Set(readdirSync(join(ROOT, 'reference/rules')).flatMap((f) => text(`reference/rules/${f}`).match(/\b[A-Z]{3}-\d{2}\b/g) ?? []));
-const signup = match('CHANGELOG.md', /median ([\d.]+) ms on the Mac under macOS 27\.2 and ([\d.]+) ms under macOS 27\.3/);
+const signup = match('CHANGELOG.md', /median ([\d.]+) ms on the Mac and ([\d.]+) ms in CI: /);
 
 // key -> [value now, source]
 // One recorded run on a project outside the fixtures; where each finding's
@@ -107,8 +107,8 @@ const SOURCES = {
   'headroom-max': [match('scripts/headroom/judge.js', /export const HEADROOM_MAX = ([\d.]+);/)[1], 'scripts/headroom/judge.js, HEADROOM_MAX'],
   'headroom-one': [match('scripts/headroom/judge.js', /export const HEADROOM_ONE = ([\d.]+);/)[1], 'scripts/headroom/judge.js, HEADROOM_ONE'],
   'ci-jobs': [jobs.length - 1 + matrix, '.github/workflows/ci.yml jobs, with the load matrix counted per load form but L05'],
-  'signup-27.2': [signup[1], 'CHANGELOG.md, thin margins, L09 trace (recorded)'],
-  'signup-27.3': [signup[2], 'CHANGELOG.md, thin margins, L09 trace (recorded)'],
+  'signup-mac': [signup[1], 'CHANGELOG.md, 0.2.1, L09 trace (recorded)'],
+  'signup-ci': [signup[2], 'CHANGELOG.md, 0.2.1, L09 trace (recorded)'],
 };
 
 const marks = [];

@@ -1,7 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
+Nothing you run changes: `erlang <dir>` and its static checks give the same findings as 0.2.0. This release closes the open items the 0.1.0 entry recorded, all in Erlang's own harnesses and fixtures.
+
+- **Error statuses under load.** The load judge now fails a form when either twin fails or refuses a request, a step's background requests included, as the trace stops on a status of 400 or over. A form says in `load.json` which twin's failures belong to it (`plantedFailures`, `cleanFailures`).
+- **Agreement across repeats.** The repeats of a count must agree on the verdict. A mix fails the form and lists each repeat's count. A timed verdict keeps its rule: a mix is the info "timing unreliable" and never fails a run.
+- **L09's signup margin.** Both twins hash with PBKDF2 at 800,000 iterations, up from 600,000. The bar stays 50 ms and the margin 100 ms.
+
+  | Form | Quantity | At 600,000 | At 800,000 | Bar |
+  |---|---|---|---|---|
+  | L09 trace | planted signup stretch (`POST /signup`, `crypto.pbkdf2Sync`), median | 121.96 ms on the Mac (1.22 times the margin), 253.36 ms in CI | median 154.93 ms on the Mac and 217.58 ms in CI: 1.55 and 2.18 times its margin, over the 1.3 the sizing rule asks for | 100 (2x the bar 50) |
+  | L09 trace | clean signup stretch, median | 1.48 ms in CI | 1.39 ms on the Mac, 1.49 ms in CI | 25 (half the bar 50) |
+  | L09 load | planted signup stretch, median | 258.87 ms in CI | 394.26 ms in CI | 100 (2x the bar 50) |
+  | L09 load | clean twin's signup stretch | ≤ 34 ms | ≤ 12.5 ms in CI, median 9.35 ms | 25 (half the bar 50) |
+  | L09 headroom | clean twin's main thread at the signup step's rate | busy 0.015 in CI | busy 0.007 on the Mac, 0.014 in CI | 0.2 |
+
+  The Mac figures are from a local trace on 8 December 2026 under macOS 27.3. The CI figures are from run 48013364516 at 600,000 and run 48024826900 at 800,000.
+- **A decoy's title.** L09's decoy in `scripts/seed.js` is titled with bcryptjs, the library it calls.
 - **Reference pages.** `docs/reference/` lists the commands, thresholds, exit codes, output and config. The pages are generated from the source, and `npm test` fails when they drift.
 - **Docs checks.** Every push runs markdownlint, four Vale styles, a link check and the blocks a page marks to run, in a `docs` workflow of its own. It also renders each page through GitHub's Markdown API and parses each mermaid diagram.
 - **Recorded evidence.** `docs/explanation.md` explains how Erlang works, and `docs/evidence/umami.json` records one static run of v0.2.0 on an outside project.
@@ -139,7 +155,7 @@ A trace or load finding carries the values its message quotes: `erlang.values.me
   | L05 trace | placeCart's fit | R² 0.89 to 0.95 on four CI runs with readings at 600 to 1,100 requests (0.91, 0.95, 0.94, 0.89); 1.00 on the Mac with readings at 600 to 3,600 | 0.9 |
   | L05 load | createOrder's closest pair | 193 B/request | 203 |
   | L09 load | clean twin's signup stretch | ≤ 34 ms | 50 |
-  | L09 trace | planted signup stretch (`POST /signup`, `crypto.pbkdf2Sync`) | median 114.43 ms on the Mac under macOS 27.2 and 121.96 ms under macOS 27.3: 1.14 and 1.22 times its margin, under the 1.3 the sizing rule asks for | 100 (2x the bar 50) |
+  | L09 trace | planted signup stretch (`POST /signup`, `crypto.pbkdf2Sync`) | median 114.43 ms on the Mac under macOS 27.2 and 121.96 ms under macOS 27.3: 1.14 and 1.22 times its margin, under the 1.3 the sizing rule asks for. Widened in 0.2.1 | 100 (2x the bar 50) |
   | L11 load | decoy price | ≤ 53 ms | 80 |
   | L11 trace, warm-up form | decoy above the baseline | 4 to 7 ms | 20 |
   | L11 trace, fallback form | clean twin's largest extra | 12 ms | 25 |
@@ -164,8 +180,8 @@ A trace or load finding carries the values its message quotes: `erlang.values.me
 - **L12** (load shedding) is testable only under load.
 - **The name in capitals.** Some printed messages still write the name as ERLANG. They change in a later release, so that the check and judge code scored for 0.1.0 is not edited before scoring.
 - **The trace and load judges differ** (an audit of 20 November 2026; no judge changed for 0.1.0). Each form's two harnesses measure different quantities with their own bars, so one can find a defect the other misses. The two marked **for a later release** are to be fixed first.
-  - **Marked for a later release: error statuses.** The trace stops on any error status (400 or over) from a judged request; the load judge has no such check, so a twin that answers errors is judged on what it measured. Affects the load forms of L01a, L01b, L02, L03, L08, L09, L10, L11 and L13 (L12 has only its below-the-knee control). Since 0.1.0 a planted twin that fails requests, errors included, fails the fixture check, unless its form says failures belong to it; the clean twin's errors are not checked.
-  - **Marked for a later release: agreement across runs.** In the trace, a count must come out the same in every run, and a mix is reported as info. Under load, a count is the median of three repeats with no agreement check, so one odd repeat is outvoted. Affects the load forms of L01a, L01b, L02, L03, L04, L06, L07, L08, L10 and L13.
+  - **Marked for a later release: error statuses.** The trace stops on any error status (400 or over) from a judged request; the load judge has no such check, so a twin that answers errors is judged on what it measured. Affects the load forms of L01a, L01b, L02, L03, L08, L09, L10, L11 and L13 (L12 has only its below-the-knee control). Since 0.1.0 a planted twin that fails requests, errors included, fails the fixture check, unless its form says failures belong to it; the clean twin's errors are not checked. Fixed in 0.2.1.
+  - **Marked for a later release: agreement across runs.** In the trace, a count must come out the same in every run, and a mix is reported as info. Under load, a count is the median of three repeats with no agreement check, so one odd repeat is outvoted. Affects the load forms of L01a, L01b, L02, L03, L04, L06, L07, L08, L10 and L13. Fixed in 0.2.1.
   - **In-between results:** the trace reports a count in its uncertain band as info; under load a step either clears or reports nothing. L01a, L01b, L02, L04.
   - **Linking to a static finding:** the trace needs the repeated statement on a source line; the load judge links on check, rule and route alone. L01a, L01b, L02, L03, L10.
   - **Severity:** under load a finding that is not linked to a static finding is always a warning; the trace takes the severity from the rule. It matters only for a decoy or an unresolved static finding. Every load form.
