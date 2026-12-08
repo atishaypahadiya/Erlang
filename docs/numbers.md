@@ -11,7 +11,7 @@ The release gate's results on the v0.1.0 and v0.2.0 commits are in [release gate
 Source: the `fixtures/` tree at v0.1.0, counted on 26 November 2026. These are counts of files and entries, so they do not depend on a machine. CI checks every number in this table.
 
 | Quantity | Count |
-|---|---|
+| --- | --- |
 | Defect classes (L01a to L13) | <!--n:classes-->14<!--/n--> |
 | Twin pairs with a defects file | <!--n:pairs-->21<!--/n--> |
 | Planted defects | <!--n:planted-->86<!--/n--> |
@@ -24,7 +24,7 @@ Source: the `fixtures/` tree at v0.1.0, counted on 26 November 2026. These are c
 Source: a recount on 26 November 2026 from the fixtures' defects files, the trace and load forms, and the reports of the five release runs of 21 November 2026 on GitHub-hosted `ubuntu-24.04` runners, recorded in the opening of `CHANGELOG.md`. CI derives the planted total and the documented expected misses from the fixture files. It compares the found and not-exercised counts of the trace and load rows with the changelog's sentence and checks that each row adds up to the planted total. It does not derive those four counts again, because the run reports are not in the tree. The script that would is listed for 0.1.1 and is not built.
 
 | Mode | Planted | Found | Documented expected misses | Not exercised |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Static | <!--n:planted-->86<!--/n--> | <!--n:static-found-->86<!--/n--> | 0 | 0 |
 | Trace | <!--n:planted-->86<!--/n--> | <!--n:trace-found-->65<!--/n--> | <!--n:trace-misses-->2<!--/n--> | <!--n:trace-none-->19<!--/n--> |
 | Load | <!--n:planted-->86<!--/n--> | <!--n:load-found-->33<!--/n--> | <!--n:load-misses-->1<!--/n--> | <!--n:load-none-->52<!--/n--> |
@@ -36,7 +36,7 @@ No clean twin reports anything. Recall and precision are 1.00 in each mode, stat
 Source: local trace runs on the Mac, on 21 November 2026, recorded in the thin-margins table of `CHANGELOG.md` one commit after the tag. CI compares the two medians with the changelog's row. The ratios are those medians divided by the margin.
 
 | Row | macOS 27.2 | macOS 27.3 | Margin | Sizing rule |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | L09 trace, planted signup stretch (`POST /signup`, `crypto.pbkdf2Sync`), median | <!--n:signup-27.2-->114.43<!--/n--> ms, 1.14 times the margin | <!--n:signup-27.3-->121.96<!--/n--> ms, 1.22 times the margin | 100 ms, twice the bar of 50 ms | 1.3 times the margin |
 
 The verdict was right in every run. The other thin margins are listed in `CHANGELOG.md` under the release's known limits, and in [known limits](known-limits.md).

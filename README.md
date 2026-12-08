@@ -29,7 +29,8 @@ The last command prints your first findings. Then point it at your own service.
 
 ## One real result
 
-```
+<!-- run: cwd=. expect=1 stdout="complete: 10 failing \(8 error, 2 warning\), 1 info" -->
+```text
 $ node bin/erlang.js fixtures/L07-no-timeout/planted
 warning no-timeout  src/avatars.js:5  http.request in avatar sets a timeout, but the timeout option only emits a 'timeout' event: nothing destroys the request when it fires, so the request still waits forever.
 error   no-timeout  src/db.js:3  The pg Pool pool sets no statement_timeout or query_timeout, so a slow query can run forever, and no connectionTimeoutMillis, so waiting for a free connection can last forever; pg's default for each is no timeout.

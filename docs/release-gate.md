@@ -11,7 +11,7 @@
 Source: `scripts/release-gate.sh` run on 26 November 2026 against commit 9a18ae9, reading the artifacts of the five CI runs below and a local trace. The CI runs were on GitHub-hosted `ubuntu-24.04` runners with Node 22. The local trace ran on 21 November 2026 on a Mac under macOS 27.3 with Node v25.5.0 and Docker engine 29.8.2. CI ran the gate again on the tag, in the `release-gate` job of run 45830371978 on 26 November 2026, which passed; that job compares the five CI runs and not the local trace. CI does not check the copies of these figures on this page, because run data is not in the tree.
 
 | CI run | Started (UTC) | Trigger | Conclusion |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 44912473102 | 21 November 2026, 14:09 | push | success |
 | 44915040697 | 21 November 2026, 14:39 | workflow_dispatch | success |
 | 44917435140 | 21 November 2026, 15:06 | workflow_dispatch | success |
@@ -19,7 +19,7 @@ Source: `scripts/release-gate.sh` run on 26 November 2026 against commit 9a18ae9
 | 44922874323 | 21 November 2026, 16:08 | workflow_dispatch | success |
 
 | Gate condition | Result |
-|---|---|
+| --- | --- |
 | Trace reports identical across the five CI runs and the local trace | 38 reports identical across 6 runs |
 | "Timing unreliable" infos on rows with nothing planted | 0 across 6 runs |
 | Fit of L05's two planted trace rows, searchProducts and placeCart | R² 1.000 in each of 6 runs, against a bar of 0.9 and a margin of 0.95 |
@@ -29,7 +29,7 @@ Source: `scripts/release-gate.sh` run on 26 November 2026 against commit 9a18ae9
 Source: `scripts/release-gate.sh` run on 7 December 2026 against commit 769365b, reading the artifacts of the five CI runs below and a local trace. The CI runs were on GitHub-hosted `ubuntu-24.04` runners with Node 22. The local trace ran on 7 December 2026 on a Mac under macOS 27.3 with Node v26.13.1 and Docker engine 29.8.2. CI ran the gate again on the tag, in the `release-gate` job of run 47818480086 on 7 December 2026, which passed; that job compares the five CI runs and not the local trace. That run was green on all 18 jobs. CI does not check the copies of these figures on this page, because run data is not in the tree.
 
 | CI run | Started (UTC) | Trigger | Conclusion |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 47793956675 | 7 December 2026, 09:49 | push | success |
 | 47798993966 | 7 December 2026, 10:19 | workflow_dispatch | success |
 | 47803590260 | 7 December 2026, 10:47 | workflow_dispatch | success |
@@ -37,7 +37,7 @@ Source: `scripts/release-gate.sh` run on 7 December 2026 against commit 769365b,
 | 47813267032 | 7 December 2026, 11:45 | workflow_dispatch | success |
 
 | Gate condition | Result |
-|---|---|
+| --- | --- |
 | Trace reports identical across the five CI runs and the local trace | 38 reports identical across 6 runs |
 | "Timing unreliable" infos on rows with nothing planted | 0 across 6 runs |
 | Fit of L05's two planted trace rows, searchProducts and placeCart | R² 1.000 in each of 6 runs, against a bar of 0.9 and a margin of 0.95 |
@@ -47,7 +47,7 @@ A run of CI on the tagged tree has <!--n:ci-jobs-->18<!--/n--> jobs when it is a
 ## Quality gates
 
 | Gate | What fails it |
-|---|---|
+| --- | --- |
 | Core pin (`scripts/core-pin-test.js`) | A file of the pinned shared core differs from its recorded SHA-256, or a file is added to or missing from `core/`. |
 | Unit cases (`scripts/unit-test.js`) | Any case does not hold. |
 | Fixture suite (`scripts/fixture-test.js`) | A planted defect is not caught, or anything else is reported on either twin, decoys included. |

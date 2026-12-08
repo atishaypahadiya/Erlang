@@ -1,6 +1,6 @@
 # Layout
 
-```
+```text
 bin/          the command
 lib/          reading the source, the shared parts of the checks and harnesses
 checks/       the static checks

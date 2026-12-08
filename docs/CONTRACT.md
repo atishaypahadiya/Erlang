@@ -4,15 +4,15 @@ What a caller, a CI job or another tool can rely on when it runs Erlang. It desc
 
 ## Invocation
 
-```
+```text
 node bin/erlang.js <dir> [--out <file>]
 node bin/erlang.js --version
 ```
 
 - `<dir>` is the root of the code to check, absolute or relative to the working directory. `--out <file>` may come before or after it.
 - `--version` (or `-v`), alone, prints one line and exits 0:
-  `erlang 0.0.1 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`,
-  followed by ` (uncommitted changes)` when tracked files, staged or not, differ from that commit.
+  `erlang 0.0.1 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
+  A space and `(uncommitted changes)` follow it when tracked files, staged or not, differ from that commit.
   The SHA is the commit Erlang runs from, read from its `.git`. It is `unknown` outside a git checkout. Uncommitted changes are found with `git diff --quiet HEAD`. Untracked files do not count. When git cannot answer, no suffix is printed.
 - Requirements: Node.js 22 or later, and `npm install` once in the Erlang directory, which installs its one dependency, TypeScript 6.0.3.
 
@@ -21,7 +21,7 @@ Every form above is run by `scripts/cli-test.js`.
 ## Inputs
 
 | Input | Needed | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Path to the code | Yes | A directory. Source, SQL, `schema.prisma`, `package.json`, lockfiles, Dockerfiles and deployment files (Compose, Kubernetes, PM2, fly.toml, serverless.yml) under it are read. |
 | `erlang.config.json` at the root of `<dir>` | No | `exclude` (paths not part of the app), `handlers` (entry points Erlang cannot find), `smallTables`, `database.maxConnections`, `warmup` (a cheap GET or HEAD route the trace harness requests in each fresh process before timing first requests; without it, a path that does not exist, a 404 that warms the framework but not the database driver, and the report says which ran). Schema: `schema/config.schema.json`. A config that cannot be read refuses the scan. |
 | URL of a running service | No | Erlang runs nothing and sends no request. |
@@ -31,30 +31,34 @@ Every form above is run by `scripts/cli-test.js`.
 No environment variable changes what Erlang does.
 
 What is not read:
-- `node_modules`, `.git`, and build output: `dist`, `build`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `.output`, `.vercel`, `.netlify`, `.astro`, `.turbo`, `.cache`, `coverage`;
-- whatever the config excludes;
-- symbolic links, which are never followed;
+
+- `node_modules`, `.git`, and build output: `dist`, `build`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `.output`, `.vercel`, `.netlify`, `.astro`, `.turbo`, `.cache`, `coverage`.
+- whatever the config excludes.
+- symbolic links, which are never followed.
 - files over 1 MiB, which are named in the report, which is then partial.
 
 ## Output
 
 One file, a report/1 in JSON (UTF-8, two-space indent, trailing newline):
-- at `<file>` when `--out` is given;
+
+- at `<file>` when `--out` is given.
 - otherwise at `dist/reports/<name of dir>/report.json` inside the Erlang directory, not the working directory.
 
 Each finding is also printed to standard output, one line per finding. A last line gives the status, the failing findings (errors and warnings) and the info findings counted apart, and the report's path: `complete: 2 failing (1 error, 1 warning), 3 info. Report: ...`. Standard output is for people; the report is the interface.
 
 **report/1** (`core/schema/report.schema.json`, a copy of ITTEN's at release v0.3.5):
+
 - `schema`: `"report/1"`. `specialist`: `"erlang"`. `version`. `subject`: the scanned directory, relative to the working directory, so a report does not carry an absolute path such as a home directory.
 - `started`: UTC, to the second.
 - `status`, one of:
-  - `complete`: every check ran on every file;
-  - `partial`: something could not be read, and `reason` names each file and why;
+  - `complete`: every check ran on every file.
+  - `partial`: something could not be read, and `reason` names each file and why.
   - `refused`: nothing was judged, and `reason` says why.
 - `findings`: a list of finding/1.
 - `erlang`: the run data. `scope` holds the config, the excluded paths and notes. `checks` holds, per check, the counts of files, handlers and queries read, and of what was skipped and why.
 
 **finding/1** (`core/schema/finding.schema.json`, ITTEN's at v0.3.5):
+
 - `check`: one of `no-timeout`, `n-plus-one`, `per-row-writes`, `unbounded-query`, `pool-sizing`, `retry-policy`, `retry-budget`, `missing-index`, `pool-exhaustion`, `blocking-work`, `oversized-payload`, `memory-growth`, `no-cache`, `cold-start`, `no-load-shedding`.
 - `severity`: `error`, `warning` or `info`. A MUST rule gives `error` and a SHOULD rule gives `warning`. Errors and warnings fail a run; info never does. `info` with `erlang.unresolved` means Erlang could not decide, for example when no request handler was found or the database's limit is unknown.
 - `fingerprint`: built from the check, the file and enclosing function (or table and column), and the kind of defect, with no line number, so it survives edits that move lines. Several of the same kind in one function are told apart by their order (`|2`, `|3`). Renaming the file or function changes it. A fingerprint never holds a value measured at run time (a count, a time, a size), so a finding keeps its fingerprint from one run to the next; declared values may appear, such as a route, a rule or an upstream host named in a trace form. The rule is shared with ITTEN and KERCKHOFFS.
@@ -85,7 +89,7 @@ Erlang never applies a fix. Applying one is the caller's step. Every auto fix in
 ## Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Complete, with no failing findings (info findings may be present) |
 | 1 | Failing findings (an error or a warning), whether or not the report is also partial |
 | 2 | Refused: `<dir>` is not a readable directory, or its config cannot be read |
@@ -126,10 +130,10 @@ A commit is tagged `v*` only when the release gate holds for it (`scripts/releas
 
 1. Its last five completed CI runs are all green, with no red run among them. The tag's own run is left out; `workflow_dispatch` reruns the workflow on the same commit.
 2. The trace reports those runs uploaded (artifact `trace-reports`) are identical across them, and identical to a local trace run on a second machine, apart from what each finding itself lists as measured (`scripts/compare-reports.js`, which decides nothing per check):
-   - the paths in the finding's `measured` (finding/1), including its measured values (`erlang.values.measured`) and the measured fields of its evidence (`erlang.trace`, `erlang.load`);
-   - `message`, when the finding carries its template, which is compared instead; without one, the message is compared with its numbers masked, as finding/1 reads `"message"`;
-   - the report's `started` and `environment`;
-   - the report's own measured run-level paths, which it lists in `erlang.measured` (the trace's warm-up times, `erlang.trace.warmup.runs[].ms`), as a finding lists its own; any run-level field not listed there is compared;
+   - the paths in the finding's `measured` (finding/1), including its measured values (`erlang.values.measured`) and the measured fields of its evidence (`erlang.trace`, `erlang.load`).
+   - `message`, when the finding carries its template, which is compared instead; without one, the message is compared with its numbers masked, as finding/1 reads `"message"`.
+   - the report's `started` and `environment`.
+   - the report's own measured run-level paths, which it lists in `erlang.measured` (the trace's warm-up times, `erlang.trace.warmup.runs[].ms`), as a finding lists its own; any run-level field not listed there is compared.
    - an info "timing unreliable" finding on a row with nothing planted (below).
 
    Everything else must match: the set of findings, their verdicts, rules, severities, fingerprints, locations, fixes, counts, declared values and message templates.
@@ -169,9 +173,9 @@ Why the median: one-off stalls on shared runners. A CI runner shares its CPUs, a
 
 Every trace run records, for explaining a timing after the fact (the owner, 20 November 2026; none of it is judged):
 
-- the database server's log, with every checkpoint and every autovacuum and its time (`log_checkpoints`, `log_autovacuum_min_duration = 0`), in `dist/<mode>/postgres.log` (trace, headroom, load);
-- every garbage collection in the twin, with its wall-clock time, kind and duration, in the twin's `twin.log`;
-- for each start (judge `starts`): the rows and WAL the database had taken since the seed and the checkpoints since it, and, for each route's first request, its wall-clock time and the collections that ran during it, in `raw.json`;
+- the database server's log, with every checkpoint and every autovacuum and its time (`log_checkpoints`, `log_autovacuum_min_duration = 0`), in `dist/<mode>/postgres.log` (trace, headroom, load).
+- every garbage collection in the twin, with its wall-clock time, kind and duration, in the twin's `twin.log`.
+- for each start (judge `starts`): the rows and WAL the database had taken since the seed and the checkpoints since it, and, for each route's first request, its wall-clock time and the collections that ran during it, in `raw.json`.
 - for each headroom measurement: its main-thread time and the collections inside it, in `headroom.json`.
 
 CI uploads them beside the reports: artifact `trace-diagnostics` (the trace and headroom runs' `raw.json`, `twin.log`, `headroom.json` and database logs), `load-diagnostics-<n>` for each load job and `load-long-diagnostics`, kept 30 days.
@@ -186,8 +190,8 @@ Before measuring the first requests after a start (judge `starts`, cold-start), 
 
 A finding of the trace and load harnesses carries the values its message quotes, apart from the message (`lib/values.js`; the owner, 20 November 2026):
 
-- `erlang.values.measured`: what this run measured (times, counts, slopes, shares, attempts so far), which differs between runs of the same subject;
-- `erlang.values.declared`: what the code, the fixture or the judge declares (a wait the code asks for, a bar, a scale, a step's rate), the same in every run;
+- `erlang.values.measured`: what this run measured (times, counts, slopes, shares, attempts so far), which differs between runs of the same subject.
+- `erlang.values.declared`: what the code, the fixture or the judge declares (a wait the code asks for, a bar, a scale, a step's rate), the same in every run.
 - `erlang.template`: the message with each value replaced by `{name}` (a literal brace written `{{` or `}}`). The message is the template with the values filled in, so the template is the same in every run that reaches the same verdict.
 
 finding/1's `measured` lists, for such a finding, `message`, `erlang.values.measured` and each measured field of its evidence. A comparison then needs no knowledge of any check: it drops what `measured` lists and compares the rest in full, the template and the declared values included.
@@ -216,16 +220,16 @@ In a timed form, every decoy stays at most half way to the bar it is judged agai
 
 A separate program, for Erlang's own fixtures: `scripts/trace.sh` (`npm run trace`). It confirms static findings by what a served twin does, on a real database: statement and row counts, outbound calls, pool counts, and whether a response comes at all. It is not part of `erlang` or `npm test`. Design and decisions: `research/trace-harness.md`.
 
-```
+```text
 scripts/trace.sh [form ...]      e.g. scripts/trace.sh L01a-n-plus-one/sql
 ```
 
 With no form, it runs every `fixtures/<id>/<form>/trace/trace.json`: today the `sql/` and `prisma/` forms of L01a, L01b, L02 and L03, L04's `sql/` form, L05, L06's `loops/` form, L07, L08, L09, L10, L11, and L13's `compose/` and `kubernetes/` forms. L12's trace cell is covered by its load cell (docs/decisions.md, Q3).
 
-**Inputs**
+### Inputs
 
 | Input | Needed | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Docker | Yes | Runs `postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f`, the image KERCKHOFFS pins. |
 | A fixture form | Yes | Its twins, and `trace/`: `trace.json` (the requests or page views, how the stub answers each, and the expected defects), `seed.sql`, a schema (`schema.sql`, the twins' own migrations, or, for a Prisma form, each twin's `prisma/schema.prisma`, rendered to SQL by `prisma migrate diff`, which connects to nothing), and `package-lock.json`. Optional: `package.json`, when the twins ship none, and `overlay/`, files copied over the twin's copy (L07's driver, a server over a library). |
 | Seed size | Fixed | Each form's `seed.sql`, at 1x and 10x. For example, L02 has 10,000 orders and events at 1x, and 100,000 at 10x. The seed is deterministic, and its SHA-256 is recorded. |
@@ -233,11 +237,13 @@ With no form, it runs every `fixtures/<id>/<form>/trace/trace.json`: today the `
 | Test logins | No | The fixtures have no authentication. The database passwords are made for each run. |
 
 **Output.** For each twin, in `dist/trace/<id>/<form>/<twin>/`:
-- `raw.json`: every count;
-- `report.json`: a report/1;
+
+- `raw.json`: every count.
+- `report.json`: a report/1.
 - `twin.log`: the twin's own log.
 
 Trace findings are finding/1:
+
 - `detection` includes `trace`.
 - `erlang.trace` holds what was judged (`judge`): counts at each scale and the slope or ratio, the attempts an upstream host received, the connections checked out of the pool, or whether the response came. A judgement on a time (`loop`, L09; `starts`, L11) carries the verdict of the relative timing rule (Timings, above) in `erlang.trace.timing`: every run or start must clear on its own; when some do and some do not, the finding is `info` with reason `timing unreliable` and never fails. A declared wait (L06, RTY-03) is judged on the value the code declares, under the rule for absolute waits (Timings, above).
 - A soak (`judge` `memory`, L05) is judged on the twin alone, the rule a project gets with no twin to compare against: a positive least-squares slope of the heap after full collections, 512 bytes a request or more, with a fit of R² 0.9 or better (`erlang.trace.slope`, `erlang.trace.r2`). A smaller leak is not detected.
@@ -247,10 +253,10 @@ Trace findings are finding/1:
 - A finding that agrees with a static finding (same check and rule; same method and route, or, for code no handler reaches, the symbol the trace names; and the statement that grows on one of its lines, except for Prisma, whose source holds a model call rather than SQL) is that static finding, with `trace` added to its `detection` and the counts added to its message. Its fingerprint, locations and fix stay the static finding's.
 - A trace finding with no static match names its endpoint. It carries a guided fix when its statement or route is found in the source.
 
-**Exit codes**
+### Exit codes
 
 | Code | Meaning |
-|---|---|
+| --- | --- |
 | 0 | Every form as expected: each planted twin reports exactly its defects, linked where `trace.json` says, and each clean twin reports no error or warning |
 | 1 | A form was not as expected, or its run was refused (a step over its caps) |
 | 3 | Nothing failed, but in a timed form (trace: L09, L11; every load form) a planted defect was reported only as `timing unreliable`, so the form is not confirmed (`UNRELIABLE`, never `PASS`) |
@@ -259,13 +265,15 @@ Trace findings are finding/1:
 | 70 | Internal failure (`EX_SOFTWARE`): the harness, a judge (whose entry, like the CLI's, catches a module that fails to load), or a step outside them crashed (a fixture that answers wrongly, a container that does not start, a `raw.json` that cannot be read). Takes precedence over 1 and 3, since the run is incomplete. |
 | 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`): ITTEN's timing lock stayed active past the wait, read at start and immediately before each twin, waited on, rereading about once a second, for `ERLANG_LOCK_WAIT_S` seconds (600 by default), and named in the message (`research/itten-lock.md`). A running Lima VM (`limactl list`, reread at most every 5 s) counts as an active lock, waited on and logged the same way, with the VM's name (the owner, 20 November 2026); where limactl is absent, as in CI, there is none. |
 
-**Network**
+### Network
+
 - PostgreSQL publishes its port on 127.0.0.1 only. Each twin listens on 127.0.0.1 only, whatever host and port it asks for. Requests go only to the twin, one at a time, at most 5 a second, three per request per scale (two for requests that wait out a timeout), apart from soaks.
 - Every outbound HTTP call a twin makes (`node:http`, `node:https`, `fetch`, and the clients built on them) goes to a stub the harness runs on 127.0.0.1, as plain HTTP, with the host it meant in `x-erlang-host`. Nothing a twin calls leaves the machine.
 - No load is generated. Soaks (L05) send one request at a time, at most 50 a second.
 - The first run pulls the image from Docker Hub, and installs each form's packages from the npm registry with `npm ci --ignore-scripts`, from its committed lockfile. For a Prisma form it then runs `prisma generate`, whose first use downloads Prisma's schema engine from Prisma's download host; `CHECKPOINT_DISABLE=1` keeps the CLI from sending its usage check. Later runs reuse all of it.
 
-**Writes**
+### Writes
+
 - `dist/trace/`: results; installs, in `dist/trace/install/`; and the run's passwords, in a mode-700 directory, `dist/trace/run/<pid>/`, removed on exit.
 - One Docker container, removed on exit, including on failure. The image stays in Docker's store.
 - Nothing in `fixtures/`: each twin is copied to `dist/` before it runs.
@@ -278,7 +286,7 @@ Trace findings are finding/1:
 
 A separate program, for Erlang's own fixtures: `scripts/load.sh` (`npm run load`). It serves a form's twins on 127.0.0.1 against PostgreSQL, as the trace harness does, and drives them with k6 at a fixed arrival rate, each twin judged against the other. Design: `research/load-harness.md`.
 
-```
+```text
 scripts/load.sh form ...         e.g. scripts/load.sh L12-no-load-shedding
 ```
 
@@ -289,7 +297,7 @@ Each form's `load/load.json` lists its steps (method, path, rate, seconds, the l
 **The guard** (`lib/load-guard.js`). The target is only ever the twin the harness started, on the loopback interface, over plain HTTP; any other host is refused, and no flag widens it. Caps, refused before anything runs (exit 2):
 
 | | Rate | A step | A run | Forms per run |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CI (`CI=true`) | 500 a second | 60 s | 1,200 s of load | any |
 | CI, a form in its own job (`ERLANG_LOAD_PROFILE=ci-long`; L05) | 500 a second | 60 s | 2,400 s of load | one |
 | A workstation | 200 a second | 20 s | 600 s of load | one |
@@ -299,7 +307,7 @@ Each form's `load/load.json` lists its steps (method, path, rate, seconds, the l
 **Judges.** `shedding` (L12): past the knee, the share of requests served in time, against the twin's share below it. `compare` (every other row): each judged step names one quantity and is judged against the other twin's at the step's `ratio` and `floor`. A count (the exempt metrics under Judging, below) is judged on its median over the repeats: a twin reports when that median is at least `ratio` times the other twin's and at least `floor`. Every other quantity is judged per pair under the relative timing rule: a twin reports when, in every pair, its value is at least `ratio` times the other twin's in that pair and at least `floor`:
 
 | Metric | The quantity, per step | Rows |
-|---|---|---|
+| --- | --- | --- |
 | `statements` | statements per request (pg_stat_statements) | L01a, L01b, L10 |
 | `rows` | rows the statements returned per request (pg_stat_statements) | L02 |
 | `blocks` | shared blocks the statements read per request, hit or from disk (pg_stat_statements) | L03 |
