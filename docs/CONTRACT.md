@@ -1,6 +1,6 @@
 # Erlang run contract
 
-What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.0.1: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
+What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.2.0: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
 
 ## Invocation
 
@@ -11,8 +11,8 @@ node bin/erlang.js --version
 
 - `<dir>` is the root of the code to check, absolute or relative to the working directory. `--out <file>` may come before or after it.
 - `--version` (or `-v`), alone, prints one line and exits 0:
-  `erlang 0.0.1 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
-  A space and `(uncommitted changes)` follow it when tracked files, staged or not, differ from that commit.
+  `erlang 0.2.0 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
+  When tracked files, staged or not, differ from that commit, the line ends with a space and `(uncommitted changes)`.
   The SHA is the commit Erlang runs from, read from its `.git`. It is `unknown` outside a git checkout. Uncommitted changes are found with `git diff --quiet HEAD`. Untracked files do not count. When git cannot answer, no suffix is printed.
 - Requirements: Node.js 22 or later, and `npm install` once in the Erlang directory, which installs its one dependency, TypeScript 6.0.3.
 
