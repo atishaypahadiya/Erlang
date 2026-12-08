@@ -66,7 +66,7 @@ Add Erlang to a workflow as one step after checkout. The step exits with Erlang'
 ```yaml
 steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  - uses: atishaypahadiya/Erlang@769365bf33aeb8181c213871c33ecd8f43fd3fa3 # v0.2.0
+  - uses: atishaypahadiya/Erlang@786d0c323fc14ab59889d6fe18a140a539c34d39 # v0.2.1
     with:
       path: ./my-service
 ```
