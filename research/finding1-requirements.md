@@ -1,6 +1,6 @@
 # What Erlang needs from finding/1
 
-> **Superseded in part.** finding/1 and report/1 were released at ITTEN's `v0.3.5`, and Erlang uses them through a pinned copy of KERCKHOFFS's `core/`. The release settled several points below:
+> **Superseded in part.** finding/1 and report/1 were released at Itten's `v0.3.5`, and Erlang uses them through a pinned copy of Kerckhoffs's `core/`. The release settled several points below:
 > - `where` takes `elements`, `locations`, `endpoints` and `resources` together;
 > - `rules` is in the core;
 > - a core `detection` field (`render`, `static`, `config`, `trace`, `live`, `load`) carries the evidence proposed here as `evidence`;
@@ -8,16 +8,16 @@
 >
 > The rest stays as a record of what was asked.
 
-Erlang's requirements on the shared finding format, split into what the core must carry (because the gate, the board or another specialist reads it) and what stays in Erlang's own `erlang` object. Written against the uncommitted draft in ITTEN's `finding1` worktree (`schema/finding.schema.json` and `schema/finding-itten.schema.json`), read on 17 November 2026. Nothing here changes ITTEN; it is a list to take there.
+Erlang's requirements on the shared finding format, split into what the core must carry (because the gate, the board or another specialist reads it) and what stays in Erlang's own `erlang` object. Written against the uncommitted draft in Itten's `finding1` worktree (`schema/finding.schema.json` and `schema/finding-itten.schema.json`), read on 17 November 2026. Nothing here changes Itten; it is a list to take there.
 
 ## What the draft has
 
-Required core fields: `schema`, `specialist`, `check`, `severity` (error, warning, info), `fingerprint`, `message`, `measured` (paths of fields that differ between runs of the same subject), `floor` (security, accessibility or null) and `where`. `where` is exactly one of `elements` (CSS selectors), `location` (`file`, `line`) or `endpoint` (`method`, `route`). Any other top-level key must be an object named after a specialist and is not validated by the core. ITTEN's extension carries `id`, `count`, `seen`, `first`, `title`, `rule` and `crops`.
+Required core fields: `schema`, `specialist`, `check`, `severity` (error, warning, info), `fingerprint`, `message`, `measured` (paths of fields that differ between runs of the same subject), `floor` (security, accessibility or null) and `where`. `where` is exactly one of `elements` (CSS selectors), `location` (`file`, `line`) or `endpoint` (`method`, `route`). Any other top-level key must be an object named after a specialist and is not validated by the core. Itten's extension carries `id`, `count`, `seen`, `first`, `title`, `rule` and `crops`.
 
 ## What works for Erlang as it is
 
 - `specialist: "erlang"`, `check` with Erlang's check names (`n-plus-one`, `retry-storm`, …), `severity`, `message`.
-- `floor: null`. No Erlang check holds a security or accessibility floor. Where Erlang and KERCKHOFFS meet (rate limits against load shedding), KERCKHOFFS's floor wins, as the core intends.
+- `floor: null`. No Erlang check holds a security or accessibility floor. Where Erlang and Kerckhoffs meet (rate limits against load shedding), Kerckhoffs's floor wins, as the core intends.
 - `measured`, unchanged in principle. Every latency, rate, percentile, duration and memory figure from a load or trace run is a measured field. Counts that Erlang can make deterministic (statements per request, rows returned, attempts per request, bytes per response) are not, so parity compares them exactly. Percentile keys need names that start with a letter to fit the path pattern (`p50`, `p99`, `p999`, not `99.9`); Erlang will name them so.
 - The extension mechanism: an `erlang` object, validated by Erlang's own schema.
 
@@ -31,13 +31,13 @@ Erlang's main difference from other tools is that one finding can rest on severa
 
 | Value | Meaning | Used by |
 |---|---|---|
-| `static` | Read from source, configuration or migrations, without running anything | Erlang, KERCKHOFFS, ITTEN's lint step |
-| `render` | Measured in a browser on a rendered page | ITTEN |
+| `static` | Read from source, configuration or migrations, without running anything | Erlang, Kerckhoffs, Itten's lint step |
+| `render` | Measured in a browser on a rendered page | Itten |
 | `trace` | Read from telemetry of a run at low rate: spans, query logs, process metrics | Erlang |
 | `load` | Measured under generated load | Erlang |
-| `probe` | Measured by sending requests to a running deployment | KERCKHOFFS |
+| `probe` | Measured by sending requests to a running deployment | Kerckhoffs |
 
-**Name.** Your note calls it `mode`. ITTEN's extension already uses "mode" for something else: `seen` is keyed "per mode (light, dark, 200% text, an engine, a resize)". To keep one word for one idea across the set, Erlang proposes calling the core field **`evidence`**. If ITTEN's word stays as it is, `mode` is fine and `seen`'s description should change.
+**Name.** Your note calls it `mode`. Itten's extension already uses "mode" for something else: `seen` is keyed "per mode (light, dark, 200% text, an engine, a resize)". To keep one word for one idea across the set, Erlang proposes calling the core field **`evidence`**. If Itten's word stays as it is, `mode` is fine and `seen`'s description should change.
 
 **Compatibility.** The draft's root `additionalProperties` admits only objects, so this cannot be added by a specialist; it must be in the core. The draft is uncommitted, so making it required now costs nothing. Later it would be finding/2.
 
@@ -49,7 +49,7 @@ Most Erlang findings have two places: where the defect shows (an endpoint) and w
 
 **Proposal.**
 
-- `where` holds one or more of `elements`, `locations` and `endpoint`, with at least one present. ITTEN keeps sending `elements` alone; nothing changes for it.
+- `where` holds one or more of `elements`, `locations` and `endpoint`, with at least one present. Itten keeps sending `elements` alone; nothing changes for it.
 - `location` becomes `locations`, an array, matching `elements`. A defect's fix can span files.
 - Each location gains optional `symbol` (the function or method, such as `listOrders`), `endLine` and `column`. Erlang's fingerprint uses `file` and `symbol`, not `line`, so a finding keeps its fingerprint when unrelated edits move it down a file.
 
@@ -62,25 +62,25 @@ Most Erlang findings have two places: where the defect shows (an endpoint) and w
 
 ### 4. Rules in the core
 
-Every Erlang finding cites the rules it breaks (`DAT-01`, `TMO-01`), and so does ITTEN, in its extension's `rule` string. A gate that merges three specialists' findings should be able to show "why" without knowing each extension.
+Every Erlang finding cites the rules it breaks (`DAT-01`, `TMO-01`), and so does Itten, in its extension's `rule` string. A gate that merges three specialists' findings should be able to show "why" without knowing each extension.
 
-**Proposal.** An optional core `rules`: an array of rule IDs or external criteria (`DAT-01`, `WCAG 2.5.8`). ITTEN can keep `rule` in its extension or move it.
+**Proposal.** An optional core `rules`: an array of rule IDs or external criteria (`DAT-01`, `WCAG 2.5.8`). Itten can keep `rule` in its extension or move it.
 
 ### 5. Findings whose presence depends on the run
 
-A load finding can appear in one run and not the next, on the same code, when the service sits near a threshold. ITTEN met the same thing with contrast over a moving background and keeps a `movingBackground` marker in its extension, which its parity test reads. If the gate compares a pull request's findings with a baseline, it needs to know which findings may flicker, or it will report them as new and fixed on alternate pushes.
+A load finding can appear in one run and not the next, on the same code, when the service sits near a threshold. Itten met the same thing with contrast over a moving background and keeps a `movingBackground` marker in its extension, which its parity test reads. If the gate compares a pull request's findings with a baseline, it needs to know which findings may flicker, or it will report them as new and fixed on alternate pushes.
 
 **Proposal.** An optional core flag, `unstable: true`, set by the specialist when a finding's presence has been seen to vary between runs of the same subject. The gate then judges it on repeated runs instead of one. Erlang's own fixture test treats any unstable finding as a failure; in a user's project it is reported and judged, not hidden.
 
 ### 6. A home for the run
 
-finding/1 describes one finding. Erlang's findings mean little without their run: the target (and the proof that it was loopback or a CI container), the load profile, the rate and duration caps, the seeded data size, the k6 version, whether an ITTEN timing lock refused or interrupted a step. These are per run, not per finding.
+finding/1 describes one finding. Erlang's findings mean little without their run: the target (and the proof that it was loopback or a CI container), the load profile, the rate and duration caps, the seeded data size, the k6 version, whether an Itten timing lock refused or interrupted a step. These are per run, not per finding.
 
-**Question for ITTEN.** Does the core define a report envelope (say `report/1`: specialist, version, run id, start and end, subject, status, findings), or does each specialist keep its own report and the core only merge findings? Erlang needs a run status the gate can read, at least `complete`, `refused` (a timing lock or the loopback guard stopped the run) and `interrupted`, so a refused run is never mistaken for a clean one.
+**Question for Itten.** Does the core define a report envelope (say `report/1`: specialist, version, run id, start and end, subject, status, findings), or does each specialist keep its own report and the core only merge findings? Erlang needs a run status the gate can read, at least `complete`, `refused` (a timing lock or the loopback guard stopped the run) and `interrupted`, so a refused run is never mistaken for a clean one.
 
 ## The `erlang` extension
 
-Validated by Erlang's own schema, as ITTEN's is by `finding-itten.schema.json`. Proposed fields:
+Validated by Erlang's own schema, as Itten's is by `finding-itten.schema.json`. Proposed fields:
 
 | Field | Type | Measured? | Meaning |
 |---|---|---|---|
@@ -93,7 +93,7 @@ Validated by Erlang's own schema, as ITTEN's is by `finding-itten.schema.json`. 
 | `load` | object | partly | `profile`: model (always `open`), rate, duration, data scale (not measured; these are the inputs). Results: `rateRps`, `goodputRps`, `errorRatio`, `latencyMs.success` and `latencyMs.error`, each with `p50`, `p90`, `p99`, `p999` and `n` (measured). |
 | `capacity` | object | yes | Where measured: the knee, and the Universal Scalability Law fit (`alpha`, `beta`, `nStar`) with the range of concurrency it was fitted on (CAP-07). |
 | `memory` | object | yes | Resident memory at the start and end of a soak, and its slope. |
-| `artifacts` | array | no | Paths under `dist/` to the evidence: the trace, the k6 summary, the `EXPLAIN` output, the statement log. The equivalent of ITTEN's crops. |
+| `artifacts` | array | no | Paths under `dist/` to the evidence: the trace, the k6 summary, the `EXPLAIN` output, the statement log. The equivalent of Itten's crops. |
 
 `severity` follows the rule's strength: a MUST rule broken is `error`, a SHOULD is `warning`, a MAY is `info`. A static finding marked `unresolved` is `info` whatever the rule.
 
@@ -135,7 +135,7 @@ An N+1 finding as Erlang would write it, with the proposed core changes (`eviden
 }
 ```
 
-## Questions for ITTEN
+## Questions for Itten
 
 1. `evidence` or `mode` for the core field, given `seen`'s use of "mode"?
 2. Will `where` allow several shapes at once, and `location` become `locations`?

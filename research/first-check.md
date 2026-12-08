@@ -153,7 +153,7 @@ D has the highest value, rank 1 in the failure model, but its precision depends 
 
 ## Shared core, pinned
 
-Erlang uses KERCKHOFFS's `core/` as a pinned, read-only copy until the shared core is extracted into its own repository:
+Erlang uses Kerckhoffs's `core/` as a pinned, read-only copy until the shared core is extracted into its own repository:
 - `finding.js`;
 - `report.js`;
 - `fixture-score.js`;
@@ -161,9 +161,9 @@ Erlang uses KERCKHOFFS's `core/` as a pinned, read-only copy until the shared co
 - `schema/finding.schema.json` and `schema/report.schema.json`.
 
 About the copy:
-- **Pinned commit:** the files are copied from KERCKHOFFS at `0f70ed0`, the last commit to touch `core/`. That `core/` is itself a pinned copy of ITTEN's released contract at `v0.3.5` (`f79c18f`).
+- **Pinned commit:** the files are copied from Kerckhoffs at `0f70ed0`, the last commit to touch `core/`. That `core/` is itself a pinned copy of Itten's released contract at `v0.3.5` (`f79c18f`).
 - **No dependencies:** it imports only `node:fs` and `node:path`.
-- **Read-only:** the files are copied from the security tool in the same set, at its commit 0f70ed0 (`git show 0f70ed0:core/<file>`), with nothing written in KERCKHOFFS. The SHA-256 of each file is recorded, and a test fails if any of them changes.
+- **Read-only:** the files are copied from the security tool in the same set, at its commit 0f70ed0 (`git show 0f70ed0:core/<file>`), with nothing written in Kerckhoffs. The SHA-256 of each file is recorded, and a test fails if any of them changes.
 - **Temporary:** `core/README.md` will say so, and will name the source commit.
 
 The released finding/1 already answers most of `research/finding1-requirements.md`:
@@ -176,15 +176,15 @@ That file needs a note that it is superseded where the release settled a questio
 ## Questions
 
 1. **First check.** `no-timeout` first, as recommended, or `n-plus-one` first, as PLAN's build order (L01a first) implies?
-2. **Parser.** KERCKHOFFS has no dependencies and lexes SQL by hand. Erlang's checks need loops, call targets and option objects in JS/TS, which a hand lexer cannot give reliably. Options:
+2. **Parser.** Kerckhoffs has no dependencies and lexes SQL by hand. Erlang's checks need loops, call targets and option objects in JS/TS, which a hand lexer cannot give reliably. Options:
    - the TypeScript compiler API (`typescript`, Apache-2.0): parses JS and TS, and can resolve a call to its import or instance;
    - a plain parser such as acorn (MIT, JS only, TS stripped first);
    - stay dependency-free and handle only the simple shapes.
 
    Recommendation: `typescript`, as the one runtime dependency.
-3. **Pinned core.** Copy into Erlang's `core/` from KERCKHOFFS `0f70ed0`, with recorded hashes and a test, as above?
+3. **Pinned core.** Copy into Erlang's `core/` from Kerckhoffs `0f70ed0`, with recorded hashes and a test, as above?
 4. **Prisma version for fixtures.** npm's `latest` for the `prisma` CLI is now `8.0.0-rc.34`, while `@prisma/client` is at `7.10.1`. Pin fixtures to Prisma 7.10.1 and add a Prisma 8 form once 8 is released? The batching difference makes it a real second form for D, not a copy.
-5. **Scope of "request path".** A, C and D report only code reachable from a request handler. Should Erlang find handlers itself (Express, Fastify, `node:http`, Next.js route files), or take entry points from a project configuration file, as KERCKHOFFS takes its excludes?
+5. **Scope of "request path".** A, C and D report only code reachable from a request handler. Should Erlang find handlers itself (Express, Fastify, `node:http`, Next.js route files), or take entry points from a project configuration file, as Kerckhoffs takes its excludes?
 
 ## Decisions
 
@@ -192,7 +192,7 @@ Taken on review, 17 November 2026.
 
 1. **Order.** `no-timeout` (A) first, then `n-plus-one` with `per-row-writes` (D), then `unbounded-query` (C).
 2. **Parser.** TypeScript, pinned, as the sole runtime dependency, with its type checker resolving clients across modules (instances made by `axios.create`, fetch wrapped in a helper). Options it cannot resolve give `info`, never `error`. The pin is `typescript@6.0.3`: npm's `latest`, 7.0.2, is the native compiler, whose package exports only a version stub and an `unstable/` API, with no `createProgram` or type checker. 6.0.3 is the last release of the JavaScript compiler, and it resolves an `axios.create` instance across modules without the project's dependencies installed (tried on 17 November 2026).
-3. **Shared core.** A read-only copy of KERCKHOFFS's `core/` from its `main` at `e1eeb00`, with the SHA and each file's SHA-256 recorded, a test that fails if a copied file changes, and a note that it is temporary. `core/` there has not changed since `0f70ed0`. KERCKHOFFS's ground rules are adopted from the start:
+3. **Shared core.** A read-only copy of Kerckhoffs's `core/` from its `main` at `e1eeb00`, with the SHA and each file's SHA-256 recorded, a test that fails if a copied file changes, and a note that it is temporary. `core/` there has not changed since `0f70ed0`. Kerckhoffs's ground rules are adopted from the start:
    - a fix in every finding, `auto` or `guided`, with the fix re-check test;
    - per-file isolation, where an error makes the report partial (exit 3 without findings);
    - scan excludes, with a self-scan in `npm test` that must come back clean;

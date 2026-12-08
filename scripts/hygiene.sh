@@ -16,7 +16,7 @@
 # starting with # are ignored. Lines starting with "private " name a path that
 # must never be committed: the path itself, or anything under it when it is a
 # prefix such as ".cache/", at any depth of the tree and in any letter case.
-# This is the format KERCKHOFFS reads too. Without
+# This is the format Kerckhoffs reads too. Without
 # the file the content scan is skipped, with a notice; the built-in path
 # refusals below still run.
 #

@@ -13,12 +13,12 @@
 #          dist/<mode>/postgres.log, the database server's log;
 #          with --load, dist/load/<id>/<form>/{raw.json,<twin>/report.json}.
 # Exit codes: 0 every form as expected; 1 a form was not; 2 cannot run
-# (Docker, or Postgres did not start); 64 bad usage; 75 ITTEN's timing lock
+# (Docker, or Postgres did not start); 64 bad usage; 75 Itten's timing lock
 # stayed active past the wait (ERLANG_LOCK_WAIT_S, 600 s by default).
 #
 # Safety, as decided (research/trace-harness.md, Decisions):
 # - Everything here runs at nice 15; the container is held to one CPU.
-# - Honours ITTEN's timing lock (lib/itten-lock.js): while one is active it
+# - Honours Itten's timing lock (lib/itten-lock.js): while one is active it
 #   waits, rereading about once a second, and stops with 75 at the limit. The
 #   lock is reread before each twin starts.
 # - PostgreSQL publishes its port on 127.0.0.1 only, never 0.0.0.0, with
@@ -31,7 +31,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# KERCKHOFFS's pin, per the owner: both projects run the same PostgreSQL.
+# Kerckhoffs's pin, per the owner: both projects run the same PostgreSQL.
 # A change to it is agreed for both.
 IMAGE="postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f"
 
@@ -79,7 +79,7 @@ if [ "$MODE" = "load" ] && [ "${CI:-}" != "true" ] && [ "$#" -ne 1 ]; then
   exit 64
 fi
 
-# Every wait on ITTEN's lock is logged (phase, taken, expires, how long),
+# Every wait on Itten's lock is logged (phase, taken, expires, how long),
 # and recorded one JSON line per wait here.
 export ERLANG_LOCK_WAIT_LOG="${ERLANG_LOCK_WAIT_LOG:-$ROOT/dist/logs/itten-lock-waits.jsonl}"
 node scripts/itten-lock.js "$MODE" || exit $?

@@ -61,7 +61,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // at each step (headroomMain, below); set up as a load run is.
 const HEADROOM = process.argv.includes('--headroom');
 const LOAD = process.argv.includes('--load') || HEADROOM;
-// How many times one twin's repeat is run again after ITTEN's lock
+// How many times one twin's repeat is run again after Itten's lock
 // interrupts it, before the run stops with exit 75.
 const LOAD_ATTEMPTS = 5;
 const [formDir, outDir, modules] = process.argv.slice(2).filter((a) => a !== '--load' && a !== '--headroom').map((p) => p && resolve(p));
@@ -550,7 +550,7 @@ function primingRoutesOf(n) {
 }
 
 for (const twin of ['planted', 'clean']) {
-  // ITTEN's timing lock, reread immediately before each twin starts.
+  // Itten's timing lock, reread immediately before each twin starts.
   const held = await waitForNoLock({ label: `trace ${spec.fixture} ${spec.form} ${twin}`, limitMs: 1000 * Number(process.env.ERLANG_LOCK_WAIT_S ?? 600), onWait: (l) => console.error(`trace: waiting for ITTEN's timing lock: ${describeLock(l)}`) });
   if (held) {
     console.error(`trace: ITTEN's timing lock is still active; not starting the ${twin} twin. ${describeLock(held)}`);
@@ -656,7 +656,7 @@ await new Promise((ok) => stubServer.close(ok));
 
 // ---- The load harness (--load). For each repeat, the planted twin and then
 // the clean one, each fresh, each step run by k6 at a fixed arrival rate.
-// ITTEN's lock is read before each step and every 5 s during it; the load
+// Itten's lock is read before each step and every 5 s during it; the load
 // average is read before each step and, after it, once the harness's own
 // load has stopped and the average has fallen below half the CPU count (up
 // to 120 s; docs/decisions.md, Q6).
@@ -695,7 +695,7 @@ async function loadMain() {
     const rep = { order: k % 2 ? ['clean', 'planted'] : ['planted', 'clean'] };
     for (const twin of rep.order) {
       const { out, work, log } = works[twin];
-      // A step that ITTEN's lock interrupted voids this twin's repeat: it is
+      // A step that Itten's lock interrupted voids this twin's repeat: it is
       // run again from a fresh database and server once the lock is gone
       // (the wait below, whose limit ends the run with exit 75).
       for (let attempt = 1; ; attempt++) {
@@ -807,7 +807,7 @@ async function cooled() {
   }
 }
 
-// One step under k6, with the twin's probes sampled every second, and ITTEN's
+// One step under k6, with the twin's probes sampled every second, and Itten's
 // lock every 5 s: a lock that appears stops k6 and marks the step interrupted.
 async function runK6(k6, app, step, base, caps) {
   checkStep(step, caps);

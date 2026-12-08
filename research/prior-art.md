@@ -10,7 +10,7 @@ Three groups of tools each cover one kind of evidence well, and none spans all t
 - **APM and tracing products** (Datadog, Sentry, New Relic, Scout) already detect several of the defects in Erlang's failure model from traces: N+1 queries, sequential calls, aggressive retries, dependency timeouts, missing indexes, memory bloat. They work on telemetry from a running, instrumented service, sent to the vendor's backend, after deployment.
 - **Static rules** (Semgrep, Bandit, Ruff) catch single patterns, most clearly an HTTP call with no timeout in Python.
 
-Lighthouse measures one page load in a browser and nothing about the server under concurrent requests; it belongs on ITTEN's side of the line.
+Lighthouse measures one page load in a browser and nothing about the server under concurrent requests; it belongs on Itten's side of the line.
 
 A tool aimed at agent-written code already exists (VibeDoctor), and an APM vendor already feeds N+1 and memory findings to coding agents over MCP (Scout). So "performance checking for agent-written code" is not new, and Erlang should not claim it is.
 
@@ -76,7 +76,7 @@ Semgrep's `python.requests.best-practice.use-timeout` flags a `requests` call ma
 
 ## Front end: Lighthouse
 
-Lighthouse scores one page load in a lab browser. In Lighthouse 10 the score weights Total Blocking Time 30%, Largest Contentful Paint 25%, Cumulative Layout Shift 25%, First Contentful Paint 10% and Speed Index 10% [P23]. Lighthouse CI's `assert` command exits with a failing status when an assertion at `error` level fails [P24]. It measures the client, not the server under concurrent load. Page weight and front-end performance are ITTEN's to judge; Erlang covers what the server does when many such pages are requested at once.
+Lighthouse scores one page load in a lab browser. In Lighthouse 10 the score weights Total Blocking Time 30%, Largest Contentful Paint 25%, Cumulative Layout Shift 25%, First Contentful Paint 10% and Speed Index 10% [P23]. Lighthouse CI's `assert` command exits with a failing status when an assertion at `error` level fails [P24]. It measures the client, not the server under concurrent load. Page weight and front-end performance are Itten's to judge; Erlang covers what the server does when many such pages are requested at once.
 
 ## Tools for agent-written code
 
@@ -113,10 +113,10 @@ Not new, and not claimed: open-model load with CI thresholds; N+1, retry and tim
 
 What no tool found does:
 
-1. **The supervisor loop.** brief → lint → inspect → gate → fix, shared with ITTEN: a piece of work stays open while any check fails, and findings go back to the agent that wrote the code, with the rule and the evidence. Every tool above reports; none holds the work. The generated-code study suggests this is where the leverage is, since stating a performance goal alone cut its most common defects by a half to four fifths [F4].
+1. **The supervisor loop.** brief → lint → inspect → gate → fix, shared with Itten: a piece of work stays open while any check fails, and findings go back to the agent that wrote the code, with the rule and the evidence. Every tool above reports; none holds the work. The generated-code study suggests this is where the leverage is, since stating a performance goal alone cut its most common defects by a half to four fifths [F4].
 2. **Three kinds of evidence behind one finding, before merge, on the owner's machine or CI.** A static finding ("this loop queries per item") confirmed by a trace from a short local run ("51 statements of one shape under this request") and, where it matters, by local load ("statements per request grow tenfold with tenfold data"). APMs have the second, after deployment and through a vendor; load tools have the third, without the code; linters have the first, alone.
 3. **Checks for the defects agents write that nothing else names.** Unbounded queries and connection-pool exhaustion have no detector in any tool checked. Missing timeouts are found statically only for Python's two most common HTTP clients.
-4. **One gate with ITTEN and KERCKHOFFS.** Findings follow ITTEN's finding/1 contract, so one CI gate covers design, security and load, and a conflict between them is settled by the order the core sets: security floors, then accessibility floors, then craft.
+4. **One gate with Itten and Kerckhoffs.** Findings follow Itten's finding/1 contract, so one CI gate covers design, security and load, and a conflict between them is settled by the order the core sets: security floors, then accessibility floors, then craft.
 
 ## What to reuse rather than build
 

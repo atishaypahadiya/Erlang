@@ -46,7 +46,7 @@ One file, a report/1 in JSON (UTF-8, two-space indent, trailing newline):
 
 Each finding is also printed to standard output, one line per finding. A last line gives the status, the failing findings (errors and warnings) and the info findings counted apart, and the report's path: `complete: 2 failing (1 error, 1 warning), 3 info. Report: ...`. Standard output is for people; the report is the interface.
 
-**report/1** (`core/schema/report.schema.json`, a copy of ITTEN's at release v0.3.5):
+**report/1** (`core/schema/report.schema.json`, a copy of Itten's at release v0.3.5):
 
 - `schema`: `"report/1"`. `specialist`: `"erlang"`. `version`. `subject`: the scanned directory, relative to the working directory, so a report does not carry an absolute path such as a home directory.
 - `started`: UTC, to the second.
@@ -57,11 +57,11 @@ Each finding is also printed to standard output, one line per finding. A last li
 - `findings`: a list of finding/1.
 - `erlang`: the run data. `scope` holds the config, the excluded paths and notes. `checks` holds, per check, the counts of files, handlers and queries read, and of what was skipped and why.
 
-**finding/1** (`core/schema/finding.schema.json`, ITTEN's at v0.3.5):
+**finding/1** (`core/schema/finding.schema.json`, Itten's at v0.3.5):
 
 - `check`: one of `no-timeout`, `n-plus-one`, `per-row-writes`, `unbounded-query`, `pool-sizing`, `retry-policy`, `retry-budget`, `missing-index`, `pool-exhaustion`, `blocking-work`, `oversized-payload`, `memory-growth`, `no-cache`, `cold-start`, `no-load-shedding`.
 - `severity`: `error`, `warning` or `info`. A MUST rule gives `error` and a SHOULD rule gives `warning`. Errors and warnings fail a run; info never does. `info` with `erlang.unresolved` means Erlang could not decide, for example when no request handler was found or the database's limit is unknown.
-- `fingerprint`: built from the check, the file and enclosing function (or table and column), and the kind of defect, with no line number, so it survives edits that move lines. Several of the same kind in one function are told apart by their order (`|2`, `|3`). Renaming the file or function changes it. A fingerprint never holds a value measured at run time (a count, a time, a size), so a finding keeps its fingerprint from one run to the next; declared values may appear, such as a route, a rule or an upstream host named in a trace form. The rule is shared with ITTEN and KERCKHOFFS.
+- `fingerprint`: built from the check, the file and enclosing function (or table and column), and the kind of defect, with no line number, so it survives edits that move lines. Several of the same kind in one function are told apart by their order (`|2`, `|3`). Renaming the file or function changes it. A fingerprint never holds a value measured at run time (a count, a time, a size), so a finding keeps its fingerprint from one run to the next; declared values may appear, such as a route, a rule or an upstream host named in a trace form. The rule is shared with Itten and Kerckhoffs.
 - `message`: what is wrong, why it matters and what it rests on.
 - `measured: []` and `floor: null`: nothing is measured by static checks.
 - `detection`: `static`, and `config` when deployment or configuration files were read.
@@ -76,7 +76,7 @@ Every finding of `erlang` carries a suggested fix in `erlang.fix`, of one of two
 - **`auto`**: complete `edits`, each one edit unit (below). A `note` may add context, such as building an index concurrently in production.
 - **`guided`**: `locations` and a `note`, for fixes that need judgement. No edits are given.
 
-The edit unit is shared with ITTEN and KERCKHOFFS, from ITTEN's contract, so one fix step can apply any of the three's fixes:
+The edit unit is shared with Itten and Kerckhoffs, from Itten's contract, so one fix step can apply any of the three's fixes:
 
 - `{ file, line, column, length, replace }`: replace `length` characters at `line` and `column` with `replace`. `line` and `column` are 1-based; `column` and `length` count UTF-16 code units.
 - `{ create: file, content }`: make a file, which must not exist. A new migration is made this way.
@@ -96,9 +96,9 @@ Erlang never applies a fix. Applying one is the caller's step. Every auto fix in
 | 3 | Partial with no failing findings: a file could not be read, so the silence vouches for nothing |
 | 64 | Bad usage (`EX_USAGE`) |
 | 70 | Internal failure (`EX_SOFTWARE`): a crash, not a refusal and not bad input, including a module that fails to load (`bin/erlang.js` imports nothing statically and loads the command inside a guard). Stderr says `internal failure` and gives the error; no report is promised. Before 0.1.0 a crash exited 1, Node's default, which read as failing findings. An error inside one check is not a crash: that check stops and the report is partial (3). |
-| 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`). `erlang scan` measures no time and never returns it; the trace and load harnesses do, when ITTEN's timing lock keeps them from measuring (below). |
+| 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`). `erlang scan` measures no time and never returns it; the trace and load harnesses do, when Itten's timing lock keeps them from measuring (below). |
 
-These codes, and the rule that error and warning fail a run while info never does, are shared with ITTEN and KERCKHOFFS.
+These codes, and the rule that error and warning fail a run while info never does, are shared with Itten and Kerckhoffs.
 
 A refused or partial report is still written. An error inside one check stops only that check, and the report is partial and names it.
 
@@ -122,7 +122,7 @@ No finding of `erlang` rests on a timing. Where the trace and load harnesses jud
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs `npm ci` and `npm test` on every push to `main` and every pull request, except those that change only Markdown (`paths-ignore: ['**/*.md']`), and on every pushed `v*` tag. The rule is shared with ITTEN and KERCKHOFFS.
+`.github/workflows/ci.yml` runs `npm ci` and `npm test` on every push to `main` and every pull request, except those that change only Markdown (`paths-ignore: ['**/*.md']`), and on every pushed `v*` tag. The rule is shared with Itten and Kerckhoffs.
 
 ## Release gate
 
@@ -196,7 +196,7 @@ A finding of the trace and load harnesses carries the values its message quotes,
 
 finding/1's `measured` lists, for such a finding, `message`, `erlang.values.measured` and each measured field of its evidence. A comparison then needs no knowledge of any check: it drops what `measured` lists and compares the rest in full, the template and the declared values included.
 
-**Proposal for the shared format.** Move `values` (`measured`, `declared`) and `template` from Erlang's extension into finding/1, beside `measured`, as optional fields: a specialist that fills them lets any consumer compare findings across runs by template and declared values, and show measured values as data rather than parse them out of prose. finding/1's `measured` paths stay as they are; `"message"` in them keeps its meaning (the numbers in the message) for findings without a template. To agree with ITTEN and KERCKHOFFS before it changes the shared schema.
+**Proposal for the shared format.** Move `values` (`measured`, `declared`) and `template` from Erlang's extension into finding/1, beside `measured`, as optional fields: a specialist that fills them lets any consumer compare findings across runs by template and declared values, and show measured values as data rather than parse them out of prose. finding/1's `measured` paths stay as they are; `"message"` in them keeps its meaning (the numbers in the message) for findings without a template. To agree with Itten and Kerckhoffs before it changes the shared schema.
 
 ## Decoy margin
 
@@ -230,7 +230,7 @@ With no form, it runs every `fixtures/<id>/<form>/trace/trace.json`: today the `
 
 | Input | Needed | Notes |
 | --- | --- | --- |
-| Docker | Yes | Runs `postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f`, the image KERCKHOFFS pins. |
+| Docker | Yes | Runs `postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f`, the image Kerckhoffs pins. |
 | A fixture form | Yes | Its twins, and `trace/`: `trace.json` (the requests or page views, how the stub answers each, and the expected defects), `seed.sql`, a schema (`schema.sql`, the twins' own migrations, or, for a Prisma form, each twin's `prisma/schema.prisma`, rendered to SQL by `prisma migrate diff`, which connects to nothing), and `package-lock.json`. Optional: `package.json`, when the twins ship none, and `overlay/`, files copied over the twin's copy (L07's driver, a server over a library). |
 | Seed size | Fixed | Each form's `seed.sql`, at 1x and 10x. For example, L02 has 10,000 orders and events at 1x, and 100,000 at 10x. The seed is deterministic, and its SHA-256 is recorded. |
 | URL | No | Each twin is started by the harness, on 127.0.0.1, on a port the system picks. |
@@ -263,7 +263,7 @@ Trace findings are finding/1:
 | 2 | Cannot run: Docker is not running, PostgreSQL did not start, or the port is bound beyond 127.0.0.1 |
 | 64 | Bad usage |
 | 70 | Internal failure (`EX_SOFTWARE`): the harness, a judge (whose entry, like the CLI's, catches a module that fails to load), or a step outside them crashed (a fixture that answers wrongly, a container that does not start, a `raw.json` that cannot be read). Takes precedence over 1 and 3, since the run is incomplete. |
-| 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`): ITTEN's timing lock stayed active past the wait, read at start and immediately before each twin, waited on, rereading about once a second, for `ERLANG_LOCK_WAIT_S` seconds (600 by default), and named in the message (`research/itten-lock.md`). A running Lima VM (`limactl list`, reread at most every 5 s) counts as an active lock, waited on and logged the same way, with the VM's name (the owner, 20 November 2026); where limactl is absent, as in CI, there is none. |
+| 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`): Itten's timing lock stayed active past the wait, read at start and immediately before each twin, waited on, rereading about once a second, for `ERLANG_LOCK_WAIT_S` seconds (600 by default), and named in the message (`research/itten-lock.md`). A running Lima VM (`limactl list`, reread at most every 5 s) counts as an active lock, waited on and logged the same way, with the VM's name (the owner, 20 November 2026); where limactl is absent, as in CI, there is none. |
 
 ### Network
 
@@ -302,7 +302,7 @@ Each form's `load/load.json` lists its steps (method, path, rate, seconds, the l
 | CI, a form in its own job (`ERLANG_LOAD_PROFILE=ci-long`; L05) | 500 a second | 60 s | 2,400 s of load | one |
 | A workstation | 200 a second | 20 s | 600 s of load | one |
 
-**ITTEN's timing lock** is read before each step and every 5 seconds during it. A lock that appears mid-step stops k6 and voids that twin's repeat, which runs again from a fresh database and server once the lock is gone; after five interruptions of one repeat the run stops with exit 75. At the wait's limit the run stops with exit 75, naming the lock.
+**Itten's timing lock** is read before each step and every 5 seconds during it. A lock that appears mid-step stops k6 and voids that twin's repeat, which runs again from a fresh database and server once the lock is gone; after five interruptions of one repeat the run stops with exit 75. At the wait's limit the run stops with exit 75, naming the lock.
 
 **Judges.** `shedding` (L12): past the knee, the share of requests served in time, against the twin's share below it. `compare` (every other row): each judged step names one quantity and is judged against the other twin's at the step's `ratio` and `floor`. A count (the exempt metrics under Judging, below) is judged on its median over the repeats: a twin reports when that median is at least `ratio` times the other twin's and at least `floor`. Its repeats must agree on that verdict (since 0.2.1): when some clear the bar and some do not, the form fails on a `count agreement` line that names the row and lists each repeat's count, because a count does not depend on the machine. Every other quantity is judged per pair under the relative timing rule: a twin reports when, in every pair, its value is at least `ratio` times the other twin's in that pair and at least `floor`:
 

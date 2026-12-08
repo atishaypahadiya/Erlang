@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/atishaypahadiya/erlang/schema/config.schema.json",
   "title": "erlang.config.json",
-  "description": "How ERLANG scans a subject, read from the scan root only (lib/scope.js). Every report names the config, what it excludes, the handlers it names and the tables it calls small.",
+  "description": "How Erlang scans a subject, read from the scan root only (lib/scope.js). Every report names the config, what it excludes, the handlers it names and the tables it calls small.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -17,7 +17,7 @@
       }
     },
     "handlers": {
-      "description": "Request handlers ERLANG cannot find in the source, or entry points that are not HTTP routes (a queue consumer, a job). Each names a function by its name in a file; its code, and what it calls, is in the request path for the checks that judge what a request costs (lib/handlers.js). An entry that names nothing is a note in the report.",
+      "description": "Request handlers Erlang cannot find in the source, or entry points that are not HTTP routes (a queue consumer, a job). Each names a function by its name in a file; its code, and what it calls, is in the request path for the checks that judge what a request costs (lib/handlers.js). An entry that names nothing is a note in the report.",
       "type": "array",
       "items": {
         "type": "object",

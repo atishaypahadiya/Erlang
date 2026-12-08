@@ -1,4 +1,4 @@
-// Runs ERLANG on each fixture pair and scores the reports with the shared
+// Runs Erlang on each fixture pair and scores the reports with the shared
 // core's scorer (core/fixture-score.js): every planted defect must be
 // caught, and nothing else reported on either twin, decoys included. Each
 // check publishes its own recall and precision (fixtures/PLAN.md).
@@ -13,7 +13,7 @@
 //   4. The pair is scored; every result goes to dist/fixtures/result.json.
 //
 // Expected rows (spec.expected: [{ id, check, where, title }]) name a finding
-// that is right on both twins, such as an info finding ERLANG cannot decide.
+// that is right on both twins, such as an info finding Erlang cannot decide.
 // It must be reported on both twins, as info, and counts neither as a catch
 // nor as a false positive: it is set aside before the shared scorer
 // (core/fixture-score.js, which knows nothing of expected rows) sees the

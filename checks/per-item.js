@@ -18,7 +18,7 @@
 // while loop is not counted: it pages or drains, and its count is not the
 // list's. The list must come from a query result or request input; a fixed
 // list (an array literal, an object literal's keys, a numeric bound) is not
-// reported, and one ERLANG cannot trace gives info.
+// reported, and one Erlang cannot trace gives info.
 //
 // Prisma's batching, as observed for 7.10.1 (research/prisma-batching.md):
 // findUnique and findUniqueOrThrow calls started together (not awaited one
@@ -29,7 +29,7 @@
 // is read from the lockfile or package.json.
 //
 // Request path: only code a handler reaches is reported (lib/handlers.js).
-// When the project has no handler ERLANG can find, every finding is info.
+// When the project has no handler Erlang can find, every finding is info.
 //
 // Static analysis sees the shape, not the size, and the messages say so.
 // Every finding carries a fix: auto for the simple shapes (findFirst by a

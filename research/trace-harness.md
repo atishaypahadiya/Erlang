@@ -53,18 +53,18 @@ Why the database and not the driver:
 
 ## Postgres in Docker
 
-**The image is the one KERCKHOFFS pins, so both projects run the same PostgreSQL:**
+**The image is the one Kerckhoffs pins, so both projects run the same PostgreSQL:**
 
 ```
 postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
 ```
 
 Provenance:
-- The digest is recorded in KERCKHOFFS's `research/`. Erlang takes it from the owner, not by reading that repository. A change to it is agreed by the owner for both projects.
+- The digest is recorded in Kerckhoffs's `research/`. Erlang takes it from the owner, not by reading that repository. A change to it is agreed by the owner for both projects.
 - It was checked against Docker Hub on 17 November 2026: the digest resolves to an OCI image index, and the `17.11` tag still points to it.
-- Erlang writes it in its harness script, with a comment saying it is KERCKHOFFS's pin.
+- Erlang writes it in its harness script, with a comment saying it is Kerckhoffs's pin.
 
-**The connection.** KERCKHOFFS runs this image with `--network none` and reaches it only through `docker exec`. Erlang's fixture service needs a database connection, so it needs one of two things, and never a port on `0.0.0.0`:
+**The connection.** Kerckhoffs runs this image with `--network none` and reaches it only through `docker exec`. Erlang's fixture service needs a database connection, so it needs one of two things, and never a port on `0.0.0.0`:
 - **A port on `127.0.0.1` only** (`-p 127.0.0.1::5432`). Docker picks the host port, and the script reads it back with `docker port`. The fixture service and the harness run on the host as they are.
 - **A private Docker network** (`docker network create --internal`, no route out), with the fixture service in a second container on it, and requests sent through `docker exec`. No port reaches the host at all, but every fixture's dependencies must install inside a Node image.
 
@@ -72,7 +72,7 @@ Decided: the loopback port (decision 2).
 
 How it runs:
 - `docker run --rm` with a name per run, removed on exit, including on failure (a trap).
-- A random password per run, written to `dist/trace/run/` with mode 600. Not trust auth: unlike KERCKHOFFS's `--network none` container, this one has a reachable port, even if only on loopback.
+- A random password per run, written to `dist/trace/run/` with mode 600. Not trust auth: unlike Kerckhoffs's `--network none` container, this one has a reachable port, even if only on loopback.
 - `--cpus 1 --memory 1g`.
 
 ## Running beside other work
@@ -80,7 +80,7 @@ How it runs:
 - **The harness is a bash script** (`#!/usr/bin/env bash`, `set -euo pipefail`), with every output in `dist/trace/`.
 - **Host processes run at `nice -n 15`:** the fixture service, the request driver and `psql`. On macOS, `nice` does not reach inside Docker Desktop's VM, so the container is bounded by `--cpus 1` instead. Seeding at 10× is the heaviest step: a few seconds of inserts inside the container.
 - **Requests are serial:** at most 5 per second, a few dozen per fixture, no concurrency, nothing aimed at anything but the fixture on `127.0.0.1`.
-- **ITTEN timing runs:** the harness honours ITTEN's timing lock (`research/itten-lock.md`, `lib/itten-lock.js`): at its start and immediately before each twin, it waits while a lock is active, rereading about once a second, and stops with exit 75 naming the lock at the limit.
+- **Itten timing runs:** the harness honours Itten's timing lock (`research/itten-lock.md`, `lib/itten-lock.js`): at its start and immediately before each twin, it waits while a lock is active, rereading about once a second, and stops with exit 75 naming the lock at the limit.
 - **Fixture installs:** the fixtures are never installed today. The harness installs each form from a committed `package-lock.json` into `dist/trace/install/<form>/`, as `research/probes/prisma7-batching/run.sh` does, with `--ignore-scripts` and an explicit `prisma generate`. Making the lockfiles needs the npm registry once. After that, installs are pinned.
 
 ## Beyond counting statements
@@ -111,8 +111,8 @@ Added for L03, L05, L10, L11 and the Prisma forms (19 November 2026):
 
 Taken on review, 17 November 2026.
 
-1. **ITTEN timing runs.** The harness honours ITTEN's timing lock (decided 19 November 2026), which replaced the earlier refusal while ITTEN's inspector process ran.
-2. **Connection.** A port on `127.0.0.1` only, a random password per run, the container removed after the run. Image `postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f`, KERCKHOFFS's pin. Never `0.0.0.0`.
+1. **Itten timing runs.** The harness honours Itten's timing lock (decided 19 November 2026), which replaced the earlier refusal while Itten's inspector process ran.
+2. **Connection.** A port on `127.0.0.1` only, a random password per run, the container removed after the run. Image `postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f`, Kerckhoffs's pin. Never `0.0.0.0`.
 3. **Where it runs.** Locally, at `nice -n 15`, with the container at `--cpus 1`.
 4. **Counting.** `pg_stat_statements` is reset before each request, and requests are strictly sequential.
    - When a trace finding and a static finding agree on the route and the statement's shape, the report links them. The report then carries the count evidence from the trace and the source line from the static check.

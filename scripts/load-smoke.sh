@@ -6,7 +6,7 @@
 # took requests and wrote their raw output (dist/load-smoke/<form>/raw.json).
 #
 # Skipped, with a message and exit 0, when k6 or Docker is absent, or when
-# ITTEN's timing lock is active (it does not wait on the lock).
+# Itten's timing lock is active (it does not wait on the lock).
 # ERLANG_LOAD_SMOKE_FORM names another load form (default L11-cold-start: 5
 # requests a second, its first judged step, 2 seconds a twin).
 #

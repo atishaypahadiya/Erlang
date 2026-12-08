@@ -1,4 +1,4 @@
-// Waits while an ITTEN timing lock is active (lib/itten-lock.js), for at
+// Waits while an Itten timing lock is active (lib/itten-lock.js), for at
 // most ERLANG_LOCK_WAIT_S seconds (600 by default), rereading about once a
 // second. Exit 0 when no lock is active; 75 naming the lock otherwise.
 // Reads the lock directory only; never writes or deletes in it.

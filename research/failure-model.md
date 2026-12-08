@@ -199,7 +199,7 @@ The service accepts every request and queues it, with no limit on concurrency or
 | 11 Cold starts | weak | medium | strong | no | no | no |
 | 12 No load shedding | weak | weak | strong | no | no | no |
 
-Defects 1 to 4 can be judged from counts on a single machine, with no concurrent load. That makes them the place to start: deterministic findings that can run on the owner's laptop, inside ITTEN's rule about timing runs, and in the loop of a coding agent that writes the service. Defects 6 to 9 and 12 need concurrency or a misbehaving dependency, so their load checks run in CI.
+Defects 1 to 4 can be judged from counts on a single machine, with no concurrent load. That makes them the place to start: deterministic findings that can run on the owner's laptop, inside Itten's rule about timing runs, and in the loop of a coding agent that writes the service. Defects 6 to 9 and 12 need concurrency or a misbehaving dependency, so their load checks run in CI.
 
 ## Sources
 

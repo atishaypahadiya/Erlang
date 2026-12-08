@@ -1,4 +1,4 @@
-// core/ is a read-only copy of KERCKHOFFS's core/ (core.pin.json), until the
+// core/ is a read-only copy of Kerckhoffs's core/ (core.pin.json), until the
 // shared core is extracted into its own repository. This test fails if any
 // copied file differs from its recorded SHA-256, or if a file is added to or
 // missing from core/: a change to the shared contract belongs in the source,

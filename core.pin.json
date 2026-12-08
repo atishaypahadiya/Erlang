@@ -1,5 +1,5 @@
 {
-  "note": "A read-only copy of KERCKHOFFS's core/, temporary until the shared core is extracted into its own repository. Never edit these files here: scripts/core-pin-test.js fails if any differs from the hash below. To update: copy core/ again from a newer KERCKHOFFS commit with git show, record the commit and the new hashes here, and run npm test.",
+  "note": "A read-only copy of Kerckhoffs's core/, temporary until the shared core is extracted into its own repository. Never edit these files here: scripts/core-pin-test.js fails if any differs from the hash below. To update: copy core/ again from a newer Kerckhoffs commit with git show, record the commit and the new hashes here, and run npm test.",
   "source": "kerckhoffs",
   "branch": "main",
   "commit": "e1eeb00ab9554f83ba88947b5ec3791c35fc49ec",

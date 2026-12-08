@@ -426,7 +426,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     within(node.statement, node, (n) => { if ((ts.isPostfixUnaryExpression(n) || ts.isPrefixUnaryExpression(n)) && n.operator === ts.SyntaxKind.PlusPlusToken && ts.isIdentifier(n.operand)) names.push(n.operand.text); });
     return names;
   }
-  // The number of attempts (a number), true when capped by something ERLANG
+  // The number of attempts (a number), true when capped by something Erlang
   // cannot count, or false when nothing caps it.
   function attemptCap(node, counters) {
     const refs = (e) => { let r = false; const v = (n) => { if (ts.isIdentifier(n) && counters.includes(cx.checker.getSymbolAtLocation(n))) r = true; ts.forEachChild(n, v); }; v(e); return r; };

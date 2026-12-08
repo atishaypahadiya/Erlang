@@ -86,7 +86,7 @@ Request handlers are found in Express, Fastify, `node:http` and Next.js.
   - Timed verdicts (latencies, the event loop's longest stretch, late shares, the shedding gap) are judged under the relative timing rule.
 - **Headroom:** `scripts/trace.sh --headroom` measures each load form's clean twin, one request at a time: at every step's rate, its main thread must be busy at most 0.2 of the time, or a verdict that compares the twins under load would turn on the machine's speed. CI checks every form.
 - **Postgres** is pinned by digest, with a random password per run, and the container is removed afterwards.
-- **Local smoke:** `npm test` ends with `scripts/load-smoke.sh`: one load form for a few seconds per twin, priming start included and nothing judged. It is skipped, with a message, when k6 or Docker is absent or ITTEN's timing lock is active, and it notes when the local k6 differs from CI's (v2.3.0).
+- **Local smoke:** `npm test` ends with `scripts/load-smoke.sh`: one load form for a few seconds per twin, priming start included and nothing judged. It is skipped, with a message, when k6 or Docker is absent or Itten's timing lock is active, and it notes when the local k6 differs from CI's (v2.3.0).
 
 ### Timing rules
 
@@ -99,7 +99,7 @@ Request handlers are found in Express, Fastify, `node:http` and Next.js.
 - **Decoy margin:** in a timed form, the median of every decoy's samples stays at most half way to its bar on at least one of the bar's conditions, and no single sample reaches the bar; the judges print it on `DECOY` lines.
 - **Outliers:** a single sample past a margin but inside the bar is printed on an `OUTLIER` line with its diagnostics, not failed: one-off stalls on shared runners move one sample, not the median. Both margins cover the heap slope too.
 - **Diagnostics in CI:** every run uploads the twins' `raw.json`, their logs (every garbage collection) and the database server's log, for the trace, headroom and load jobs.
-- **ITTEN's timing lock:** the harnesses generate no load while it is active. They wait and log every wait (phase, taken, expires, duration). A lock in an unknown format counts as active. A running Lima VM (`limactl list`) counts as a lock too: a benchmark harness on the same Mac runs 2-CPU VMs, and the harnesses wait while one runs, logging the wait with the VM's name; where limactl is absent, as in CI, nothing changes.
+- **Itten's timing lock:** the harnesses generate no load while it is active. They wait and log every wait (phase, taken, expires, duration). A lock in an unknown format counts as active. A running Lima VM (`limactl list`) counts as a lock too: a benchmark harness on the same Mac runs 2-CPU VMs, and the harnesses wait while one runs, logging the wait with the VM's name; where limactl is absent, as in CI, nothing changes.
 
 ### Exit codes
 
@@ -111,7 +111,7 @@ Request handlers are found in Express, Fastify, `node:http` and Next.js.
 | 3 | Partial with no failing findings; for the harnesses, also a planted defect judged only "timing unreliable" (UNRELIABLE, never a pass) |
 | 64 | Bad usage |
 | 70 | Internal failure: a crash, not a refusal and not bad input, including a module that fails to load. Stderr says `internal failure` and what failed. (Until now a crash exited 1, which read as failing findings.) |
-| 75 | Harnesses only: ITTEN's lock stayed active, nothing was judged, retry later. `erlang <dir>` never returns it. |
+| 75 | Harnesses only: Itten's lock stayed active, nothing was judged, retry later. `erlang <dir>` never returns it. |
 
 Error and warning fail a run; info never does.
 

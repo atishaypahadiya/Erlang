@@ -1,4 +1,4 @@
-// ERLANG on its own repository, through the CLI: the report must be complete
+// Erlang on its own repository, through the CLI: the report must be complete
 // with no findings. erlang.config.json excludes fixtures/ (the planted
 // defects), dist/ (copies of them and generated reports) and research/probes/
 // (probes that run per-item queries on purpose) and scripts/trace/serve.js

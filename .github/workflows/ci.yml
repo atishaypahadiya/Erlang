@@ -1,4 +1,4 @@
-# ERLANG's CI, under the rule shared with ITTEN and KERCKHOFFS: every push to
+# Erlang's CI, under the rule shared with Itten and Kerckhoffs: every push to
 # main and every pull request, except those that change only Markdown, and
 # every pushed v* tag (path filters are not applied to tag pushes). Also run
 # by hand (workflow_dispatch), to give a release commit the five green runs

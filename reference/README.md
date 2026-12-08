@@ -30,7 +30,7 @@ Sources: [S19][S23]
 
 **Strength** follows RFC 2119: **MUST** (violations are defects), **SHOULD** (deviate only with a recorded reason), **MAY** (an option worth considering).
 
-**Evidence** states what kind of authority stands behind a rule. The vocabulary is shared by ITTEN, KERCKHOFFS and Erlang, so a level means the same in every specialist's findings; each specialist uses the levels that apply to it.
+**Evidence** states what kind of authority stands behind a rule. The vocabulary is shared by Itten, Kerckhoffs and Erlang, so a level means the same in every specialist's findings; each specialist uses the levels that apply to it.
 
 | Level | Meaning | Changes when |
 |---|---|---|
@@ -53,7 +53,7 @@ Rule identifiers are stable. A retired rule keeps its number and is marked retir
 
 ## Scope and exclusions
 
-The set covers request-driven web services and the queues and workers behind them, tested by their owner. It does not cover front-end performance in the browser, which belongs to ITTEN, or security, which belongs to KERCKHOFFS. Where a load rule meets a security rule (rate limits, for one), the security floor comes first.
+The set covers request-driven web services and the queues and workers behind them, tested by their owner. It does not cover front-end performance in the browser, which belongs to Itten, or security, which belongs to Kerckhoffs. Where a load rule meets a security rule (rate limits, for one), the security floor comes first.
 
 Commonly repeated rules deliberately left out:
 

@@ -1,6 +1,6 @@
 # The doc checks (scripts/docs/check.sh), on every push and every pull
 # request, Markdown-only changes included: ci.yml leaves those out under the
-# rule it shares with ITTEN and KERCKHOFFS, and a page can break on its own.
+# rule it shares with Itten and Kerckhoffs, and a page can break on its own.
 name: docs
 
 on:

@@ -1,5 +1,5 @@
-# The tool's name in prose is written Erlang. Code and quoted output are not
-# prose and are left as they are.
+# The three names in prose are written Itten, Kerckhoffs and Erlang. Code and
+# quoted output are not prose and are left as they are.
 extends: substitution
 message: "Write '%s', not '%s'."
 level: error
@@ -8,3 +8,7 @@ scope: text
 swap:
   ERLANG: Erlang
   '\berlang\b': Erlang
+  ITTEN: Itten
+  '\bitten\b': Itten
+  KERCKHOFFS: Kerckhoffs
+  '\bkerckhoffs\b': Kerckhoffs

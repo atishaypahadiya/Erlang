@@ -57,7 +57,7 @@ finding/1. One finding, in the format every specialist in the set writes (ITTEN,
 
 ## `schema/finding-erlang.schema.json`
 
-finding/1, ERLANG's extension. The erlang object of a finding/1 written by ERLANG. Fields are added as checks need them; see research/finding1-requirements.md. Every static finding carries a fix; a trace finding carries one when its statement or route is found in the source, and its counts in trace either way; a load finding carries its measurements in load.
+finding/1, Erlang's extension. The erlang object of a finding/1 written by Erlang. Fields are added as checks need them; see research/finding1-requirements.md. Every static finding carries a fix; a trace finding carries one when its statement or route is found in the source, and its counts in trace either way; a load finding carries its measurements in load.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |

@@ -4,7 +4,7 @@ Status: proposal, 17 November 2026, with the owner's decisions at the end. Where
 
 The fixtures are written by whoever writes the checks. They show that each check finds what it was built to find, not that it finds what real services get wrong: the planted forms and the check's patterns come from the same head. Today every check scores recall and precision 1.00 on its fixtures, and that number says little about the wild.
 
-A held-out set measures the rest. Its definition is ITTEN's (ROADMAP, "held-out defect set"), so the three specialists mean the same thing by it:
+A held-out set measures the rest. Its definition is Itten's (ROADMAP, "held-out defect set"), so the three specialists mean the same thing by it:
 - real bugs, each with the commit before its fix and the commit after;
 - defects planted blind, without access to the checks;
 - scored and published apart from the fixtures, never merged with their numbers;
@@ -81,7 +81,7 @@ Real fixes have no single defect line, so this is looser than the fixtures' file
 
 **Precision**
 - **Planted cases:** every finding on the clean version, and every finding on a decoy, is a false positive.
-- **Real cases.** ITTEN counts any finding on the "after" page against precision. For a repository that is too strict: an after commit can hold other real N+1s that the fix never touched. Instead:
+- **Real cases.** Itten counts any finding on the "after" page against precision. For a repository that is too strict: an after commit can hold other real N+1s that the fix never touched. Instead:
   - A finding in a file or function the fix changed counts against precision.
   - A finding elsewhere in the after commit is recorded, then judged real or false by the owner, and published as its own count (decision 4).
 

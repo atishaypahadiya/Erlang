@@ -40,7 +40,7 @@ Without `--out`, the report is written inside the Erlang directory at the path `
 
 Usage: scripts/trace.sh [--load] [form ...] a form is e.g. L01a-n-plus-one/sql; with none, every fixtures/<id>/<form>/trace/ trace.json. --load runs the load harness instead (scripts/load.sh, research/load-harness.md) on each form's load/load.json, with k6.
 
-Exit codes: 0 every form as expected; 1 a form was not; 2 cannot run (Docker, or Postgres did not start); 64 bad usage; 75 ITTEN's timing lock stayed active past the wait (ERLANG_LOCK_WAIT_S, 600 s by default).
+Exit codes: 0 every form as expected; 1 a form was not; 2 cannot run (Docker, or Postgres did not start); 64 bad usage; 75 Itten's timing lock stayed active past the wait (ERLANG_LOCK_WAIT_S, 600 s by default).
 
 ### `scripts/load.sh`
 
