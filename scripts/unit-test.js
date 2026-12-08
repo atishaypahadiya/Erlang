@@ -289,6 +289,13 @@ console.log('\nThe load judge (compare), on recorded runs');
   const busyStep = (id, route, failed) => { const s = step(id, route, failed); s.environment = { before: { load1: 6, cpus: 8 }, after: { load1: 6, cpus: 8, cooledAfterS: null } }; return s; };
   const busy = run((k) => [busyStep('getOrder', '/orders/:id', 0), busyStep('payOrder', '/orders/:id/pay', 100 + k * 9), busyStep('shipOrder', '/orders/:id/ship', 98 + k * 9)], () => released().map((s) => busyStep(s.id, s.route, 0)));
   ok('compare: a share of failed requests is exempt from the timing rule: on a busy machine, with an 18% spread, still failing findings (exit 0)', busy.code === 0 && /planted: 2\/2/.test(busy.text) && /exempt from the timing rule/.test(busy.text), busy.text);
+  // A count's repeats agree on the verdict (0.2.1): a mix fails the form and
+  // lists each repeat's count. A timed mix stays info (the relative rule).
+  ok('  count agreement: repeats that all clear, or none, print no agreement line', !/count agreement/.test(good.text) && !/count agreement/.test(alike.text), good.text);
+  const mixed = run((k) => [step('getOrder', '/orders/:id', 0), step('payOrder', '/orders/:id/pay', k === 1 ? 0 : 100 + k), step('shipOrder', '/orders/:id/ship', 98 + k)], released);
+  ok('  a planted count that clears in 2 of 3 repeats: found on its median, and the form fails with each repeat\'s count', mixed.code === 1 && /planted: 2\/2/.test(mixed.text) && /^FAIL  L08 fastify load count agreement  \(planted step payOrder \(failed, needs [\d.]+x and [\d.]+\): 2 of 3 repeats clear the bar; this twin \[0\.5,0,0\.51\] against the other twin's \[0,0,0\]; a count does not depend on the machine/m.test(mixed.text), mixed.text);
+  const mixedDecoy = run((k) => [step('getOrder', '/orders/:id', k === 2 ? 90 : 0), ...held(k).slice(1)], released);
+  ok('  a decoy count that clears in 1 of 3 repeats is outvoted on the median, and still fails the form', mixedDecoy.code === 1 && !/decoy reported/.test(mixedDecoy.text) && /^FAIL  L08 fastify load count agreement  \(planted step getOrder \(failed, .*1 of 3 repeats clear the bar; this twin \[0,0,0\.45\]/m.test(mixedDecoy.text), mixedDecoy.text);
   const decoy = run((k) => [step('getOrder', '/orders/:id', 90 + k), ...held(k).slice(1)], released);
   ok('  a decoy step that fails in the planted twin only is a false positive', decoy.code === 1 && /decoy reported: pool-exhaustion STB-09 getOrder/.test(decoy.text), decoy.text);
   rmSync(form, { recursive: true, force: true });

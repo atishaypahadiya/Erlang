@@ -56,7 +56,8 @@ const pct = (x) => `${Math.round(100 * x)}%`;
 const SHED_GAP = 0.25;
 // judge "compare": each judged step names a metric; a twin reports when its
 // metric, the median over the repeats, is at least the step's ratio (RATIO
-// by default) times the other twin's, and at least the step's floor.
+// by default) times the other twin's, and at least the step's floor. The
+// repeats of a count must agree on that verdict, or the form fails.
 const RATIO = 1.5;
 // Verdicts on counts, or on shares with no time limit in them, are exempt
 // from the timing rule (the owner, 19 November 2026): statements, calls,
@@ -226,6 +227,12 @@ function judgeTwin(raw, twin) {
       const samples = runs.map((r) => Number(r.me.toFixed(4)));
       let timing;
       if (EXEMPT.has(step.metric)) {
+        // A count is the same on any machine, so its repeats must agree on
+        // the verdict (the owner, 8 December 2026; the trace asks the same of
+        // its runs): a mix fails the form, with each repeat's count. Timed
+        // verdicts keep the relative rule below, where a mix is info.
+        const n = runs.filter(clearsOf).length;
+        if (n && n < runs.length) MIXED.push(`${twin} step ${step.id} (${step.metric}, needs ${ratio}x and ${step.floor ?? 0}): ${n} of ${runs.length} repeats clear the bar; this twin ${JSON.stringify(runs.map((r) => num4(r.me)))} against the other twin's ${JSON.stringify(runs.map((r) => num4(r.them)))}; a count does not depend on the machine, so the twin or the measurement is not deterministic`);
         if (!(mine >= (step.floor ?? 0)) || !(mine >= ratio * theirs) || mine === 0) continue;
         timing = exempt({ samples, before: env.before, after: env.after });
       } else {
@@ -300,6 +307,9 @@ let unreliable = false;
 // Every judged step's quantities, both twins, per repeat, with the timing
 // verdict: printed under the planted twin's line, so a CI log carries them.
 const MEASURED = [];
+// Count rows whose repeats disagree on the verdict, both twins: each fails
+// the form after the verdicts.
+const MIXED = [];
 // Decoy margins, both twins: printed and judged after the verdicts.
 const DECOYS = [];
 const PLANTEDS = [];
@@ -384,6 +394,7 @@ for (const twin of ['planted', 'clean']) {
     say(!judged.length, `clean: ${judged.length} error(s) or warning(s)`, [...judged.map((f) => `reported: ${keyOf(f)}`), ...infos.map((f) => `info: ${keyOf(f)}`)].join('; '));
   }
 }
+for (const line of MIXED) say(false, 'count agreement', line);
 for (const d of DECOYS) {
   console.log(`DECOY  ${spec.fixture} ${spec.form} load ${d.line}`);
   for (const o of d.outliers ?? []) console.log(`OUTLIER  ${spec.fixture} ${spec.form} load ${o}`);
