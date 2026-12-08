@@ -2,7 +2,7 @@
   "name": "@atishaypahadiya/erlang",
   "version": "0.2.1",
   "private": true,
-  "description": "A static analyzer for Node.js services. Find the code that breaks under load, before it ships.",
+  "description": "Load verification for Node.js services.",
   "type": "module",
   "bin": {
     "erlang": "bin/erlang.js"
