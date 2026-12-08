@@ -57,7 +57,7 @@ Errors and warnings fail a run. Info never does.
 **Someone who works on Erlang, or who wants to see what its claims rest on.**
 
 - Today: the fixtures plant every defect in one twin and fix it in the other, and two harnesses confirm the static checks on those twins, one by counting what each request does and one under load. A release gate decides whether a commit can be tagged.
-- Next: a script that derives the coverage table in [numbers](numbers.md) from fingerprints and fails on a planted defect that a mode neither finds nor explains; a wider margin for one thin timing row (L09's signup); the load judge checking error statuses and agreement across repeats, as the trace does; and corrections to two fixture notes. None of this is built.
+- Next: a script that derives the coverage table in [numbers](numbers.md) from fingerprints and fails on a planted defect that a mode neither finds nor explains; and a correction to one fixture note. Neither is built.
 
 ## In CI
 

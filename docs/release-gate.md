@@ -59,7 +59,7 @@ A run of CI on the tagged tree has <!--n:ci-jobs-->18<!--/n--> jobs when it is a
 | README numbers (`scripts/readme-numbers.js`) | A marked number in `README.md` or a page in `docs/` no longer matches its source. |
 | Trace (CI job `trace`) | A planted row is not found, a row with nothing planted is reported, or a planted or decoy margin does not hold. |
 | Headroom (CI job `trace`) | A load form's clean twin is too busy at a judged step's rate. |
-| Load (CI jobs `load` and `load-long`) | A planted step is not found, a margin does not hold, or the planted twin fails or refuses a request in a form that does not expect failures. |
+| Load (CI jobs `load` and `load-long`) | A planted step is not found, a margin does not hold, a count's repeats disagree on the verdict, or a twin fails or refuses a request in a form that does not expect that twin's failures. |
 | Release gate (`scripts/release-gate.sh`, and CI job `release-gate` on a tag) | Any of the last five runs is not green, two trace reports differ in anything not listed as measured, a planted row is missing or reads "timing unreliable", or a fit does not hold. |
 
 The first nine gates run in `npm test`, and CI's `test` job runs `npm test`. CI runs on every push to `main` and every pull request, except those that change only Markdown, and on every pushed `v*` tag.

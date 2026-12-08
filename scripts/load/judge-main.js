@@ -56,7 +56,8 @@ const pct = (x) => `${Math.round(100 * x)}%`;
 const SHED_GAP = 0.25;
 // judge "compare": each judged step names a metric; a twin reports when its
 // metric, the median over the repeats, is at least the step's ratio (RATIO
-// by default) times the other twin's, and at least the step's floor.
+// by default) times the other twin's, and at least the step's floor. The
+// repeats of a count must agree on that verdict, or the form fails.
 const RATIO = 1.5;
 // Verdicts on counts, or on shares with no time limit in them, are exempt
 // from the timing rule (the owner, 19 November 2026): statements, calls,
@@ -226,6 +227,12 @@ function judgeTwin(raw, twin) {
       const samples = runs.map((r) => Number(r.me.toFixed(4)));
       let timing;
       if (EXEMPT.has(step.metric)) {
+        // A count is the same on any machine, so its repeats must agree on
+        // the verdict (the owner, 8 December 2026; the trace asks the same of
+        // its runs): a mix fails the form, with each repeat's count. Timed
+        // verdicts keep the relative rule below, where a mix is info.
+        const n = runs.filter(clearsOf).length;
+        if (n && n < runs.length) MIXED.push(`${twin} step ${step.id} (${step.metric}, needs ${ratio}x and ${step.floor ?? 0}): ${n} of ${runs.length} repeats clear the bar; this twin ${JSON.stringify(runs.map((r) => num4(r.me)))} against the other twin's ${JSON.stringify(runs.map((r) => num4(r.them)))}; a count does not depend on the machine, so the twin or the measurement is not deterministic`);
         if (!(mine >= (step.floor ?? 0)) || !(mine >= ratio * theirs) || mine === 0) continue;
         timing = exempt({ samples, before: env.before, after: env.after });
       } else {
@@ -300,6 +307,9 @@ let unreliable = false;
 // Every judged step's quantities, both twins, per repeat, with the timing
 // verdict: printed under the planted twin's line, so a CI log carries them.
 const MEASURED = [];
+// Count rows whose repeats disagree on the verdict, both twins: each fails
+// the form after the verdicts.
+const MIXED = [];
 // Decoy margins, both twins: printed and judged after the verdicts.
 const DECOYS = [];
 const PLANTEDS = [];
@@ -384,6 +394,7 @@ for (const twin of ['planted', 'clean']) {
     say(!judged.length, `clean: ${judged.length} error(s) or warning(s)`, [...judged.map((f) => `reported: ${keyOf(f)}`), ...infos.map((f) => `info: ${keyOf(f)}`)].join('; '));
   }
 }
+for (const line of MIXED) say(false, 'count agreement', line);
 for (const d of DECOYS) {
   console.log(`DECOY  ${spec.fixture} ${spec.form} load ${d.line}`);
   for (const o of d.outliers ?? []) console.log(`OUTLIER  ${spec.fixture} ${spec.form} load ${o}`);
@@ -403,21 +414,33 @@ for (const step of spec.steps.filter((x) => x.cleanMax !== undefined)) {
   const over = values.filter((v) => v > step.cleanMax);
   say(!over.length, `acceptance: step ${step.id}, the clean twin's ${METRICS[step.metric].what} at most ${step.cleanMax} in every pair`, `clean ${JSON.stringify(values.map((v) => Number(v.toFixed(4))))}${over.length ? `; ${over.length} of ${values.length} pairs over` : ''}`);
 }
-// A form's planted twin answers every request (the owner, 20 November 2026):
-// a step where it failed or refused any, in any repeat, fails the form,
-// unless the form, or the step, says why failures belong to it
-// ("plantedFailures" in load.json: a form about failures, such as a retry
-// storm, a missing timeout, an exhausted pool, or a step whose defect holds a
-// request past k6's timeout). Otherwise a planted twin that falls over under
-// the step's rate is measuring its own collapse, not the defect (CI runs
-// 44779441422 and 44783787423: L11 at 100,000 countries failed 11 to 18 of
-// about 19 countries requests in every repeat).
-const checkedSteps = spec.plantedFailures ? [] : spec.steps.filter((x) => !x.plantedFailures);
-const fellOver = checkedSteps.map((step) => {
-  const per = raw.repeats.map((rep) => { const c = rep.planted?.steps?.find((x) => x.id === step.id)?.counts ?? {}; return { requests: c.requests ?? 0, failed: (c.failed ?? 0) + (c.refused ?? 0) }; });
-  const bad = per.map((x, i) => ({ ...x, i })).filter((x) => x.failed > 0);
-  return bad.length ? `step ${step.id} in ${bad.length} of ${per.length} repeat(s): ${bad.map((x) => `repeat ${x.i + 1} ${x.failed} of ${x.requests}`).join(', ')}` : null;
-}).filter(Boolean);
-if (spec.plantedFailures) console.log(`NOTE  ${spec.fixture ?? raw.fixture} ${raw.form ?? ''} load: the planted twin's failed requests are not checked; failures belong to this form (load.json plantedFailures)`.replace(/  +/g, ' '));
-if (checkedSteps.length) say(!fellOver.length, 'acceptance: the planted twin fails no request', fellOver.length ? `failed or refused: ${fellOver.join('; ')}; the planted twin falls over at the step's rate, so the step measures that, not the defect` : `${checkedSteps.length} step(s), ${raw.repeats.length} repeat(s)${spec.steps.length > checkedSteps.length ? `; not checked, failures declared in load.json: ${spec.steps.filter((x) => x.plantedFailures).map((x) => x.id).join(', ')}` : ''}`);
+// Both twins answer every request (the planted twin since 20 November 2026,
+// the clean twin and a step's background since 0.2.1, as the trace stops on
+// any status of 400 or over): a step where a twin failed or refused any
+// request, its own or its background's, in any repeat, fails the form,
+// unless the form, or the step, says why failures belong to that twin
+// ("plantedFailures" and "cleanFailures" in load.json: a form about
+// failures, such as a retry storm, a missing timeout, an exhausted pool, or
+// a step whose defect holds a request past k6's timeout). Otherwise a
+// planted twin that falls over under the step's rate is measuring its own
+// collapse, not the defect (CI runs 44779441422 and 44783787423: L11 at
+// 100,000 countries failed 11 to 18 of about 19 countries requests in every
+// repeat), and a clean twin that answers errors is judged on work it never
+// did.
+// A step can also say that its background's failures alone belong to a twin
+// ("plantedBackgroundFailures", "cleanBackgroundFailures"): L09's planted
+// export compresses on the main thread, so at 2 a second its own exports
+// queue and one or two pass k6's timeout on a slow runner (CI run
+// 48035211771), while every avatar request, the step's own, is answered.
+for (const [twin, key, why] of [['planted', 'plantedFailures', 'the planted twin falls over at the step\'s rate, so the step measures that, not the defect'], ['clean', 'cleanFailures', 'a clean twin that answers errors did not do the work it is judged on: the fixture or its seed is wrong']]) {
+  const checkedSteps = spec[key] ? [] : spec.steps.filter((x) => !x[key]);
+  const bgKey = key.replace('Failures', 'BackgroundFailures');
+  const fellOver = checkedSteps.map((step) => {
+    const per = raw.repeats.map((rep) => { const c = rep[twin]?.steps?.find((x) => x.id === step.id)?.counts ?? {}; return { requests: c.requests ?? 0, failed: (c.failed ?? 0) + (c.refused ?? 0), background: step[bgKey] ? 0 : c.backgroundFailed ?? 0 }; });
+    const bad = per.map((x, i) => ({ ...x, i })).filter((x) => x.failed > 0 || x.background > 0);
+    return bad.length ? `step ${step.id} in ${bad.length} of ${per.length} repeat(s): ${bad.map((x) => `repeat ${x.i + 1} ${x.failed} of ${x.requests}${x.background ? `, and ${x.background} of its background's` : ''}`).join(', ')}` : null;
+  }).filter(Boolean);
+  if (spec[key]) console.log(`NOTE  ${spec.fixture ?? raw.fixture} ${raw.form ?? ''} load: the ${twin} twin's failed requests are not checked; failures belong to this form (load.json ${key})`.replace(/  +/g, ' '));
+  if (checkedSteps.length) say(!fellOver.length, `acceptance: the ${twin} twin fails no request`, fellOver.length ? `failed or refused: ${fellOver.join('; ')}; ${why}` : `${checkedSteps.length} step(s), ${raw.repeats.length} repeat(s)${spec.steps.length > checkedSteps.length ? `; not checked, failures declared in load.json: ${spec.steps.filter((x) => x[key]).map((x) => x.id).join(', ')}` : ''}${checkedSteps.some((x) => x[bgKey]) ? `; background failures declared: ${checkedSteps.filter((x) => x[bgKey]).map((x) => x.id).join(', ')}` : ''}`);
+}
 process.exit(failed ? 1 : unreliable ? 3 : 0);

@@ -11,7 +11,7 @@
     {
       "id": "L09-1",
       "check": "blocking-work",
-      "title": "PBKDF2 at 600,000 iterations, synchronous, on every signup",
+      "title": "PBKDF2 at 800,000 iterations, synchronous, on every signup",
       "severity": "warning",
       "where": {
         "file": "src/routes/accounts.js",
@@ -146,7 +146,7 @@
     },
     {
       "id": "L09-d8",
-      "title": "bcrypt's synchronous hash in a script no request runs",
+      "title": "bcryptjs's synchronous hash in a script no request runs",
       "where": {
         "file": "scripts/seed.js",
         "line": 5,

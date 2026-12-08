@@ -1,6 +1,6 @@
 # Numbers
 
-These pages describe version <!--n:version-->0.2.0<!--/n-->, as tagged.
+These pages describe version <!--n:version-->0.2.1<!--/n-->, as tagged.
 
 A number written with a marker in the source of `README.md` or of a page in `docs/` is compared with its source by `scripts/readme-numbers.js`, which `npm test` runs, so CI's `test` job fails when one drifts. Each table says which of its numbers are checked that way.
 
@@ -31,12 +31,12 @@ Source: a recount on 26 November 2026 from the fixtures' defects files, the trac
 
 No clean twin reports anything. Recall and precision are 1.00 in each mode, stated over the defects that mode exercises and excluding the documented expected misses. These figures describe Erlang's own fixtures and nothing else.
 
-## A thin margin
+## The signup margin
 
-Source: local trace runs on the Mac, on 21 November 2026, recorded in the thin-margins table of `CHANGELOG.md` one commit after the tag. CI compares the two medians with the changelog's row. The ratios are those medians divided by the margin.
+Source: a local trace on the Mac on 8 December 2026 under macOS 27.3, and CI run 48024826900, recorded in the 0.2.1 entry of `CHANGELOG.md`. CI compares the two medians with the changelog's row. The ratios are those medians divided by the margin.
 
-| Row | macOS 27.2 | macOS 27.3 | Margin | Sizing rule |
+| Row | Mac | CI | Margin | Sizing rule |
 | --- | --- | --- | --- | --- |
-| L09 trace, planted signup stretch (`POST /signup`, `crypto.pbkdf2Sync`), median | <!--n:signup-27.2-->114.43<!--/n--> ms, 1.14 times the margin | <!--n:signup-27.3-->121.96<!--/n--> ms, 1.22 times the margin | 100 ms, twice the bar of 50 ms | 1.3 times the margin |
+| L09 trace, planted signup stretch (`POST /signup`, `crypto.pbkdf2Sync`), median | <!--n:signup-mac-->154.93<!--/n--> ms, 1.55 times the margin | <!--n:signup-ci-->217.58<!--/n--> ms, 2.18 times the margin | 100 ms, twice the bar of 50 ms | 1.3 times the margin |
 
-The verdict was right in every run. The other thin margins are listed in `CHANGELOG.md` under the release's known limits, and in [known limits](known-limits.md).
+Through 0.2.0 the same row read 114.43 and 121.96 ms on the Mac, under the sizing rule. The verdict was right in every run. The other thin margins are listed in `CHANGELOG.md` under the release's known limits, and in [known limits](known-limits.md).

@@ -239,10 +239,13 @@ console.log('\nThe load judge (shedding), on recorded runs');
     const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'load', 'judge.js'), form, out], { encoding: 'utf8' });
     return { code: r.status, text: r.stdout + r.stderr, planted: existsSync(join(out, 'planted', 'report.json')) ? JSON.parse(readFileSync(join(out, 'planted', 'report.json'), 'utf8')) : null };
   };
-  const queued = (k, env) => ({ planted: { steps: [step('below', 50, 15, [745, 0, 0, 5], env), step('past', 150, 20, [30 + k, 1960, 0, 1010 - k], env)] }, clean: { steps: [step('below', 50, 15, [748, 0, 0, 2], env), step('past', 150, 20, [1990 - k, 0, 1010 + k, 0], env)] } });
+  const queued = (k, env) => ({ planted: { steps: [step('below', 50, 15, [745, 0, 0, 5], env), step('past', 150, 20, [30 + k, 1960, 0, 1010 - k], env)] }, clean: { steps: [step('below', 50, 15, [750, 0, 0, 0], env), step('past', 150, 20, [1990 - k, 0, 1010 + k, 0], env)] } });
   const good = run([0, 3, 7, 11, 15].map((k) => queued(k)));
   const f = good.planted?.findings[0];
   ok('shedding: the queueing twin is reported, the capped twin is not', good.code === 0 && /PASS  L12 express load planted: 1\/1/.test(good.text) && /PASS  L12 express load clean: 0/.test(good.text), good.text.trim());
+  ok('  the capped twin\'s refusals past the knee are declared (cleanFailures on the step), and its control step is checked', /^PASS  L12 express load acceptance: the clean twin fails no request  \(1 step\(s\), 5 repeat\(s\); not checked, failures declared in load.json: past\)/m.test(good.text), good.text.trim());
+  const shedBelow = run([0, 3, 7, 11, 15].map((k) => { const q = queued(k); q.clean.steps[0] = step('below', 50, 15, [748, 0, 2, 0]); return q; }));
+  ok('  a capped twin that refuses below the knee fails the form', shedBelow.code === 1 && /^FAIL  L12 express load acceptance: the clean twin fails no request  \(failed or refused: step below in 5 of 5/m.test(shedBelow.text), shedBelow.text.trim());
   ok('  linked to the static finding by symbol, with load in its detection and its fingerprint unchanged', !!f && f.detection.includes('static') && f.detection.includes('load') && f.fingerprint === scan(join(form, 'planted')).findings.find((s) => s.check === 'no-load-shedding')?.fingerprint, f && JSON.stringify(f.detection));
   ok('  the measured shares are in erlang.load, never in the fingerprint', !!f && f.erlang.load.samples.length === 5 && f.erlang.load.timing.reliable === true && !/\d\.\d/.test(f.fingerprint), f?.fingerprint);
   // The relative timing rule (Q8): five pairs, all, none, or a mix.
@@ -286,6 +289,13 @@ console.log('\nThe load judge (compare), on recorded runs');
   const busyStep = (id, route, failed) => { const s = step(id, route, failed); s.environment = { before: { load1: 6, cpus: 8 }, after: { load1: 6, cpus: 8, cooledAfterS: null } }; return s; };
   const busy = run((k) => [busyStep('getOrder', '/orders/:id', 0), busyStep('payOrder', '/orders/:id/pay', 100 + k * 9), busyStep('shipOrder', '/orders/:id/ship', 98 + k * 9)], () => released().map((s) => busyStep(s.id, s.route, 0)));
   ok('compare: a share of failed requests is exempt from the timing rule: on a busy machine, with an 18% spread, still failing findings (exit 0)', busy.code === 0 && /planted: 2\/2/.test(busy.text) && /exempt from the timing rule/.test(busy.text), busy.text);
+  // A count's repeats agree on the verdict (0.2.1): a mix fails the form and
+  // lists each repeat's count. A timed mix stays info (the relative rule).
+  ok('  count agreement: repeats that all clear, or none, print no agreement line', !/count agreement/.test(good.text) && !/count agreement/.test(alike.text), good.text);
+  const mixed = run((k) => [step('getOrder', '/orders/:id', 0), step('payOrder', '/orders/:id/pay', k === 1 ? 0 : 100 + k), step('shipOrder', '/orders/:id/ship', 98 + k)], released);
+  ok('  a planted count that clears in 2 of 3 repeats: found on its median, and the form fails with each repeat\'s count', mixed.code === 1 && /planted: 2\/2/.test(mixed.text) && /^FAIL  L08 fastify load count agreement  \(planted step payOrder \(failed, needs [\d.]+x and [\d.]+\): 2 of 3 repeats clear the bar; this twin \[0\.5,0,0\.51\] against the other twin's \[0,0,0\]; a count does not depend on the machine/m.test(mixed.text), mixed.text);
+  const mixedDecoy = run((k) => [step('getOrder', '/orders/:id', k === 2 ? 90 : 0), ...held(k).slice(1)], released);
+  ok('  a decoy count that clears in 1 of 3 repeats is outvoted on the median, and still fails the form', mixedDecoy.code === 1 && !/decoy reported/.test(mixedDecoy.text) && /^FAIL  L08 fastify load count agreement  \(planted step getOrder \(failed, .*1 of 3 repeats clear the bar; this twin \[0,0,0\.45\]/m.test(mixedDecoy.text), mixedDecoy.text);
   const decoy = run((k) => [step('getOrder', '/orders/:id', 90 + k), ...held(k).slice(1)], released);
   ok('  a decoy step that fails in the planted twin only is a false positive', decoy.code === 1 && /decoy reported: pool-exhaustion STB-09 getOrder/.test(decoy.text), decoy.text);
   rmSync(form, { recursive: true, force: true });
@@ -333,7 +343,31 @@ console.log('\nThe load judge (compare), on recorded runs');
   const fellOver = run((k) => [step('signup', 180 + k), step('login', 190 + k), failing(step('export', 150 + k), k === 2 ? 14 : 0), step('codes', 4)]);
   ok('  a planted step that failed requests in one repeat, with no plantedFailures: the form fails, naming the repeat', fellOver.code === 1 && /^FAIL  L09 express load acceptance: the planted twin fails no request  \(failed or refused: step export in 1 of 5 repeat\(s\): repeat 3 14 of 200/m.test(fellOver.text), fellOver.text);
   const declared = run((k) => [step('signup', 180 + k), failing(step('login', 190 + k), 1), step('export', 150 + k), step('codes', 4)]);
-  ok('  failures on a step whose load.json gives plantedFailures (L09 login, a request held past k6\'s timeout): not checked, the form passes', declared.code === 0 && /^PASS  L09 express load acceptance: the planted twin fails no request  \(3 step\(s\), 5 repeat\(s\); not checked, failures declared in load.json: login\)/m.test(declared.text), declared.text);
+  ok('  failures on a step whose load.json gives plantedFailures (L09 login, a request held past k6\'s timeout): not checked, the form passes', declared.code === 0 && /^PASS  L09 express load acceptance: the planted twin fails no request  \(3 step\(s\), 5 repeat\(s\); not checked, failures declared in load.json: login; background failures declared: export\)/m.test(declared.text), declared.text);
+  // The clean twin answers too, and so does a step's background (0.2.1): the
+  // trace stops on any status of 400 or over, and so does the load judge.
+  const runClean = (clean) => {
+    rmSync(out, { recursive: true, force: true });
+    for (const t of ['planted', 'clean']) mkdirSync(join(out, t), { recursive: true });
+    writeFileSync(join(out, 'raw.json'), JSON.stringify({ profile: 'ci', fixture: 'L09', form: 'express', repeats: [0, 1, 2, 3, 4].map((k) => ({ planted: { steps: [step('signup', 180 + k), step('login', 190 + k), step('export', 150 + k), step('codes', 4)] }, clean: { steps: clean(k) } })) }));
+    const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'load', 'judge.js'), form, out], { encoding: 'utf8' });
+    return { code: r.status, text: (r.stdout + r.stderr).trim() };
+  };
+  const cleanSteps = () => ['signup', 'login', 'export', 'codes'].map((id) => step(id, 4));
+  const cleanErrors = runClean((k) => cleanSteps().map((s) => (s.id === 'export' && k === 1 ? failing(s, 3) : s)));
+  ok('  a clean twin that failed requests in one repeat: the form fails, naming the step and the repeat', cleanErrors.code === 1 && /^FAIL  L09 express load acceptance: the clean twin fails no request  \(failed or refused: step export in 1 of 5 repeat\(s\): repeat 2 3 of 200; a clean twin that answers errors/m.test(cleanErrors.text) && /^PASS  L09 express load acceptance: the planted twin fails no request/m.test(cleanErrors.text), cleanErrors.text);
+  const cleanLogin = runClean((k) => cleanSteps().map((s) => (s.id === 'login' && k === 0 ? failing(s, 1) : s)));
+  ok('  plantedFailures on a step covers the planted twin only: the clean twin failing there fails the form', cleanLogin.code === 1 && /^FAIL  L09 express load acceptance: the clean twin fails no request  \(failed or refused: step login in 1 of 5/m.test(cleanLogin.text), cleanLogin.text);
+  const background = runClean((k) => cleanSteps().map((s) => (s.id === 'signup' && k === 4 ? { ...s, counts: { ...s.counts, backgroundFailed: 7 } } : s)));
+  ok('  a background request answered with an error counts as the step\'s: the form fails, saying how many', background.code === 1 && /^FAIL  L09 express load acceptance: the clean twin fails no request  \(failed or refused: step signup in 1 of 5 repeat\(s\): repeat 5 0 of 200, and 7 of its background's/m.test(background.text), background.text);
+  const bgOf = (st, n) => ({ ...st, counts: { ...st.counts, backgroundFailed: n } });
+  const exportQueue = run((k) => [step('signup', 180 + k), step('login', 190 + k), bgOf(step('export', 150 + k), k === 2 ? 2 : 1), step('codes', 4)]);
+  ok('  background failures a step declares for the planted twin (L09 export, its own exports queueing past k6\'s timeout): not counted, the form passes', exportQueue.code === 0 && /^PASS  L09 express load acceptance: the planted twin fails no request  \(3 step\(s\), 5 repeat\(s\); not checked, failures declared in load.json: login; background failures declared: export\)/m.test(exportQueue.text), exportQueue.text);
+  const exportClean = runClean((k) => cleanSteps().map((s) => (s.id === 'export' && k === 0 ? bgOf(s, 1) : s)));
+  ok('  the declaration covers the planted twin only: the clean twin\'s background failing on that step fails the form', exportClean.code === 1 && /^FAIL  L09 express load acceptance: the clean twin fails no request  \(failed or refused: step export in 1 of 5 repeat\(s\): repeat 1 0 of 200, and 1 of its background's/m.test(exportClean.text), exportClean.text);
+  const exportOwn = run((k) => [step('signup', 180 + k), step('login', 190 + k), failing(bgOf(step('export', 150 + k), 1), k === 0 ? 2 : 0), step('codes', 4)]);
+  ok('  and only the background: the step\'s own requests failing still fail the form', exportOwn.code === 1 && /^FAIL  L09 express load acceptance: the planted twin fails no request  \(failed or refused: step export in 1 of 5 repeat\(s\): repeat 1 2 of 200;/m.test(exportOwn.text), exportOwn.text);
+  ok('  twins that answer every request pass both acceptance lines', /^PASS  L09 express load acceptance: the planted twin fails no request/m.test(good.text) && /^PASS  L09 express load acceptance: the clean twin fails no request  \(4 step\(s\), 5 repeat\(s\)\)/m.test(good.text), good.text);
   const decoyBar = run((k) => [step('signup', 180 + k), step('login', 190 + k), step('export', 150 + k), step('codes', k === 1 ? 80 : 4)]);
   ok('  one decoy pair late 0.4, past the judge\'s bar: fails outright', decoyBar.code === 1 && /REACHED THE BAR in pair\(s\) 2/.test(decoyBar.text) && /^FAIL  L09 express load decoy margin/m.test(decoyBar.text), decoyBar.text);
   rmSync(form, { recursive: true, force: true });
