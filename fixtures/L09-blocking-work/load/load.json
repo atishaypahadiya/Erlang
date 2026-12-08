@@ -62,6 +62,7 @@
     },
     {
       "id": "export",
+      "plantedBackgroundFailures": "Blocking work: the planted export compresses on the main thread, so at 2 a second its own exports queue, and on a slow runner one or two of about 20 pass k6's timeout (CI run 48035211771). The avatar requests, the step's own, are all answered.",
       "method": "GET",
       "path": "/avatars/1",
       "route": "/avatars/:id",

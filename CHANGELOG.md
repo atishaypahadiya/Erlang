@@ -4,7 +4,7 @@
 
 Nothing you run changes: `erlang <dir>` and its static checks give the same findings as 0.2.0. This release closes the open items the 0.1.0 entry recorded, all in Erlang's own harnesses and fixtures.
 
-- **Error statuses under load.** The load judge now fails a form when either twin fails or refuses a request, a step's background requests included, as the trace stops on a status of 400 or over. A form says in `load.json` which twin's failures belong to it (`plantedFailures`, `cleanFailures`).
+- **Error statuses under load.** The load judge now fails a form when either twin fails or refuses a request, a step's background requests included, as the trace stops on a status of 400 or over. A form says in `load.json` which twin's failures belong to it (`plantedFailures`, `cleanFailures`), and a step can say so for its background alone.
 - **Agreement across repeats.** The repeats of a count must agree on the verdict. A mix fails the form and lists each repeat's count. A timed verdict keeps its rule: a mix is the info "timing unreliable" and never fails a run.
 - **L09's signup margin.** Both twins hash with PBKDF2 at 800,000 iterations, up from 600,000. The bar stays 50 ms and the margin 100 ms.
 
