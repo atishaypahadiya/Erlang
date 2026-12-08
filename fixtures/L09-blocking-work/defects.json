@@ -146,7 +146,7 @@
     },
     {
       "id": "L09-d8",
-      "title": "bcrypt's synchronous hash in a script no request runs",
+      "title": "bcryptjs's synchronous hash in a script no request runs",
       "where": {
         "file": "scripts/seed.js",
         "line": 5,
