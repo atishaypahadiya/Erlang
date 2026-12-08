@@ -8,7 +8,7 @@ export const accounts = Router();
 // POST /signup: a new account, its password stretched with PBKDF2.
 accounts.post('/signup', async function signup(req, res) {
   const salt = crypto.randomBytes(16);
-  const hash = crypto.pbkdf2Sync(req.body.password, salt, 600_000, 64, 'sha512');
+  const hash = crypto.pbkdf2Sync(req.body.password, salt, 800_000, 64, 'sha512');
   await store.saveUser({ email: req.body.email, salt: salt.toString('hex'), hash: hash.toString('hex') });
   res.status(201).json({ id: crypto.randomUUID() });
 });
