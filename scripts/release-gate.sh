@@ -12,7 +12,9 @@
 #      nothing planted is an error or a warning in any run. An info "timing
 #      unreliable" on a row with nothing planted is not a difference: it is
 #      counted and printed with its row and run, and the gate fails if one row
-#      has one in two or more runs, or one run has more than two; and
+#      has one in two or more runs, or one run has more than two. An info
+#      "wait not observed" on such a row is treated the same way, and counted
+#      on its own; and
 #   4. the fit of every planted row judged on a fitted slope holds across
 #      the runs (scripts/fit-margin.js): median R² at least half way from the
 #      judge's bar to 1, no run under the bar.

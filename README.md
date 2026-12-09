@@ -41,7 +41,7 @@ error   no-timeout  src/inventory.js:6  stockLevel calls fetchJson with no signa
 error   no-timeout  src/payments.js:5  fetch in charge has no deadline: no signal is passed, and Node's fetch never times out a whole request by itself.
 error   no-timeout  src/quotes.js:5  fetch in getQuote has no deadline: no signal is passed, and Node's fetch never times out a whole request by itself.
 error   no-timeout  src/rates.js:7  got in rate has no timeout; got sets none by default.
-info    no-timeout  src/search.js:6  Whether this fetch call in search has a deadline is unknown: its options or signal come from code ERLANG cannot read.
+info    no-timeout  src/search.js:6  Whether this fetch call in search has a deadline is unknown: its options or signal come from code Erlang cannot read.
 error   no-timeout  src/shipping.js:6  axios.get in track has no timeout; axios's default is 0, which never times out.
 warning no-timeout  src/thumbnails.js:6  https.get in thumbnail sets a timeout, but the timeout option only emits a 'timeout' event, and its handler (src/thumbnails.js:7) does not destroy or abort the request, so the request still waits forever.
 error   no-timeout  src/clients.ts:3  The axios instance billing has no timeout (axios's default is 0, none), and the call on it sets none: src/invoices.ts:4.

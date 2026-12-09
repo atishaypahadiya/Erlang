@@ -54,7 +54,7 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
   const small = new Set(smallTables.map((t) => t.toLowerCase()));
   const stats = { files: files.size, handlers: H.handlers.length, selects: 0, apps: 0, pageLoops: 0, proxyCompresses: [], skipped: { boundedByKey: 0, smallTable: 0, outsideRequests: 0, fixedList: 0, compressed: 0 }, notes: [...H.notes] };
   const findings = [];
-  const unsure = H.handlers.length ? null : ' ERLANG found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
+  const unsure = H.handlers.length ? null : ' Erlang found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
 
   function locationOf(node) {
     const anchor = ts.isCallExpression(node) ? node.expression : node;

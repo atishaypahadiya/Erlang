@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2
+
+`erlang <dir>` reports the same findings as 0.2.1, with the same fingerprints, severities and exit codes. What it prints now writes the names as Erlang and Itten.
+
+- **Changed: printed names.** Finding messages, the lock and harness lines, the generated k6 script's header and the unit labels say Erlang and Itten where they said ERLANG and ITTEN. A message such as "its options or signal come from code Erlang cannot read" differs from 0.2.1 in letter case only.
+- **Changed: shared core.** `core/` is now copied from Kerckhoffs 0.4.1 (commit d3edf87). Its fixture scorer sets expected rows aside itself and fails a pair that misses one on either twin, so the fixture test's own layer for that is removed. The scorer can also match a row by endpoint, which Erlang's fixtures do not use. The finding/1 and report/1 schemas are unchanged, and the Itten contract stays pinned at v0.3.5 (f79c18f).
+- **Baseline-affecting.** Nothing moves. Every finding keeps its fingerprint, which is built from the check, the place and the kind and never from the message. A tool that matches on message text sees the new letter case.
+- **Exit codes.** Nothing moves.
+- **Contract changes.** One, in the release gate and not in what `erlang` writes: the gate sets an info "wait not observed" on a row with nothing planted aside, as it does "timing unreliable", because a stall on a shared runner can open the 20 ms gap it turns on. The control is recorded in `docs/release-gate.md`. No report field is added, removed or renamed, and the tool id `erlang` and every enum value stay as they are.
+
 ## 0.2.1
 
 `erlang <dir>` and its static checks give the same findings as 0.2.0. This release closes the open items the 0.1.0 entry recorded, all in Erlang's own harnesses and fixtures.
@@ -178,7 +188,7 @@ A trace or load finding carries the values its message quotes: `erlang.values.me
 - **L09-4** (a small synchronous file read) is confirmed statically only, because no trace can separate it from the asynchronous read.
 - **L09-5** (bcryptjs's asynchronous hash on every password change) is an expected miss of the trace: it yields between 100 ms slices, so its longest stretch is under the 70% share the trace requires. It is confirmed statically.
 - **L12** (load shedding) is testable only under load.
-- **The name in capitals.** Some printed messages still write the name as ERLANG. They change in a later release, so that the check and judge code scored for 0.1.0 is not edited before scoring.
+- **The name in capitals.** Some printed messages still write the name as ERLANG. They change in a later release, so that the check and judge code scored for 0.1.0 is not edited before scoring. Changed in 0.2.2.
 - **The trace and load judges differ** (an audit of 20 November 2026; no judge changed for 0.1.0). Each form's two harnesses measure different quantities with their own bars, so one can find a defect the other misses. The two marked **for a later release** are to be fixed first.
   - **Marked for a later release: error statuses.** The trace stops on any error status (400 or over) from a judged request; the load judge has no such check, so a twin that answers errors is judged on what it measured. Affects the load forms of L01a, L01b, L02, L03, L08, L09, L10, L11 and L13 (L12 has only its below-the-knee control). Since 0.1.0 a planted twin that fails requests, errors included, fails the fixture check, unless its form says failures belong to it; the clean twin's errors are not checked. Fixed in 0.2.1.
   - **Marked for a later release: agreement across runs.** In the trace, a count must come out the same in every run, and a mix is reported as info. Under load, a count is the median of three repeats with no agreement check, so one odd repeat is outvoted. Affects the load forms of L01a, L01b, L02, L03, L04, L06, L07, L08, L10 and L13. Fixed in 0.2.1.

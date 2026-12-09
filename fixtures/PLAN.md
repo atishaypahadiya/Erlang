@@ -29,7 +29,7 @@ The rest is planned. The decisions taken on review are at the end.
   - 2: refused.
   - 3: partial, with no failing findings.
   - 64: bad usage.
-- **Expected rows.** A fixture's `defects.json` may list `expected` rows: a finding that is right on both twins, such as an `info` finding Erlang cannot decide. It must be reported on both twins, as `info`, and counts neither as a catch nor as a false positive. Every clean twin must exit 0. `scripts/fixture-test.js` sets expected findings aside before the shared scorer sees the reports.
+- **Expected rows.** A fixture's `defects.json` may list `expected` rows: a finding that is right on both twins, such as an `info` finding Erlang cannot decide. It must be reported on both twins, as `info`, and counts neither as a catch nor as a false positive. Every clean twin must exit 0. The shared scorer (`core/fixture-score.js`) sets expected findings aside and fails a pair that misses one on either twin.
 - **The timing lock**, shared with Itten and Kerckhoffs (`lib/timing.js`). A timing-based finding counts only when measured at least 3 times with a relative spread of 10% or less, with the 1-minute load average below half the CPU count before and after. Otherwise it is `info`, with the reason `timing unreliable` and the environment recorded, and never fails. Every load finding goes through it.
 
 ## What each fixture proves

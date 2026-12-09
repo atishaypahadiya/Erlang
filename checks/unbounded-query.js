@@ -89,7 +89,7 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
     const who = symbolAt(d.node) ?? (reach.length ? `The ${reach[0].label} handler` : 'Module code');
     const endpoints = [...new Set(reach.map((h) => h.label))];
     const at = endpoints.length ? ` of ${endpoints.join(' and ')}` : '';
-    const unsure = H.handlers.length ? null : 'ERLANG found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json)';
+    const unsure = H.handlers.length ? null : 'Erlang found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json)';
     let severity, message, fix;
     if (v.client) {
       severity = 'error';

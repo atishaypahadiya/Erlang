@@ -192,7 +192,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     if (d.op === 'unknown') unsure.push(`the statement ${d.text} sends is built at run time, so whether it reads or writes is unknown`);
     if (batchable && prisma.batching && t.how === 'uncertain') unsure.push(`Prisma sends findUnique calls started together as one query, but the await at ${where(t.at)} may start them at different times`);
     if (size.kind === 'unknown') unsure.push(`what the ${describeConstruct(used.at(-1))} runs over (${size.text || 'its list'}) could not be traced to a query result or request input`);
-    if (!H.handlers.length) unsure.push('ERLANG found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json)');
+    if (!H.handlers.length) unsure.push('Erlang found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json)');
 
     const who = symbolAt(site) ?? (reach.length ? `The ${reach[0].label} handler` : 'Module code');
     const what = chain.length > 1 ? `${calleeName(site)}, which ${d.op === 'write' ? 'writes with' : 'runs'} ${d.text} (${where(d.node)}),` : d.text;

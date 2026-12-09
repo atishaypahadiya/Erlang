@@ -30,6 +30,12 @@
 //     planted does not make reports differ. Each is counted and printed with
 //     its row and run; the comparison fails if one row has one in two or more
 //     runs, or one run has more than UNRELIABLE_PER_RUN.
+//   - Tolerated in the same way, and counted on its own: an info "wait not
+//     observed" (retry-policy, RTY-03) on a row with nothing planted. It
+//     appears when a stall on the machine puts 20 ms or more of wall-clock
+//     time between two retries the twin sends back to back, so it depends on
+//     the clock as "timing unreliable" does (docs/release-gate.md, the
+//     control of 9 December 2026).
 //
 // Usage: node scripts/compare-reports.js <dir> <dir> [<dir> ...]
 // Exit codes: 0 identical, 1 a difference (each printed with every run's
@@ -64,6 +70,11 @@ function rowsOf(name) {
   return { twin, defects: twin === 'planted' ? s?.defects ?? [] : [], misses: twin === 'planted' ? s?.expectedMisses ?? [] : [], known: !!s };
 }
 const unreliableInfo = (f) => f.severity === 'info' && (f.erlang?.trace?.timing?.reliable === false || f.erlang?.load?.timing?.reliable === false);
+const waitNotObserved = (f) => f.severity === 'info' && f.check === 'retry-policy' && f.erlang?.unresolved === true && Array.isArray(f.erlang?.trace?.gaps);
+const CLOCK_INFOS = [
+  { tag: 'UNRELIABLE', label: 'timing unreliable', is: unreliableInfo },
+  { tag: 'WAIT', label: 'wait not observed', is: waitNotObserved },
+];
 const rowName = (f) => `${f.check} ${f.rules?.[0] ?? ''} ${f.where?.endpoints?.[0] ? `${f.where.endpoints[0].method} ${f.where.endpoints[0].route}` : f.fingerprint}`;
 const defectName = (d) => `${d.check} ${d.rule ?? ''} ${d.method ?? ''} ${d.route ?? d.symbol ?? ''}`.replace(/\s+/g, ' ').trim();
 
@@ -118,8 +129,9 @@ const at = (x, path) => path.split(/\.|\[|\]/).filter(Boolean).reduce((o, k) => 
 const runs = dirs.map((d) => ({ dir: d, reports: reportsOf(d) }));
 const names = [...new Set(runs.flatMap((r) => [...r.reports.keys()]))].sort();
 let differ = 0;
-// The rows: absolute failures, and the tolerated "timing unreliable" infos,
-// which are taken out of the reports before they are compared.
+// The rows: absolute failures, and the tolerated "timing unreliable" and
+// "wait not observed" infos, which are taken out of the reports before they
+// are compared.
 let broken = 0;
 const tolerated = [];
 for (const name of names) {
@@ -134,7 +146,8 @@ for (const name of names) {
       const miss = rows.misses.some((d) => defectMatches(d, f));
       if (planted && unreliableInfo(f)) { broken++; console.log(`PLANTED-UNRELIABLE  ${name}: ${rowName(f)} reads "timing unreliable" in ${r.dir}`); }
       if (!planted && !miss && f.severity !== 'info') { broken++; console.log(`DECOY-REPORTED  ${name}: ${rowName(f)} is ${f.severity === 'error' ? 'an error' : 'a warning'} in ${r.dir}, a row with nothing planted`); }
-      if (!planted && !miss && unreliableInfo(f)) { tolerated.push({ name, row: rowName(f), dir: r.dir }); continue; }
+      const clock = !planted && !miss && CLOCK_INFOS.find((c) => c.is(f));
+      if (clock) { tolerated.push({ name, row: rowName(f), dir: r.dir, tag: clock.tag }); continue; }
       kept.push(f);
     }
     for (const d of rows.defects) {
@@ -143,15 +156,18 @@ for (const name of names) {
     r.reports.set(name, { ...rep, findings: kept });
   }
 }
-for (const t of tolerated) console.log(`UNRELIABLE-INFO  ${t.name}: ${t.row} in ${t.dir} (a row with nothing planted: counted, not compared)`);
-const byRow = new Map();
-for (const t of tolerated) { const k = `${t.name}: ${t.row}`; byRow.set(k, new Set([...(byRow.get(k) ?? []), t.dir])); }
-for (const [k, ds] of byRow) if (ds.size >= 2) { broken++; console.log(`UNRELIABLE-REPEATED  ${k}: "timing unreliable" in ${ds.size} runs (${[...ds].join(', ')}); at most 1`); }
-for (const r of runs) {
-  const n = tolerated.filter((t) => t.dir === r.dir).length;
-  if (n > UNRELIABLE_PER_RUN) { broken++; console.log(`UNRELIABLE-RUN  ${r.dir}: ${n} "timing unreliable" infos on rows with nothing planted; at most ${UNRELIABLE_PER_RUN}`); }
+for (const { tag, label } of CLOCK_INFOS) {
+  const mine = tolerated.filter((t) => t.tag === tag);
+  for (const t of mine) console.log(`${tag}-INFO  ${t.name}: ${t.row} in ${t.dir} (a row with nothing planted: counted, not compared)`);
+  const byRow = new Map();
+  for (const t of mine) { const k = `${t.name}: ${t.row}`; byRow.set(k, new Set([...(byRow.get(k) ?? []), t.dir])); }
+  for (const [k, ds] of byRow) if (ds.size >= 2) { broken++; console.log(`${tag}-REPEATED  ${k}: "${label}" in ${ds.size} runs (${[...ds].join(', ')}); at most 1`); }
+  for (const r of runs) {
+    const n = mine.filter((t) => t.dir === r.dir).length;
+    if (n > UNRELIABLE_PER_RUN) { broken++; console.log(`${tag}-RUN  ${r.dir}: ${n} "${label}" infos on rows with nothing planted; at most ${UNRELIABLE_PER_RUN}`); }
+  }
+  console.log(`${tag}-COUNT  ${mine.length} "${label}" info(s) on rows with nothing planted across ${runs.length} runs: ${runs.map((r) => `${r.dir} ${mine.filter((t) => t.dir === r.dir).length}`).join(', ')}`);
 }
-console.log(`UNRELIABLE-COUNT  ${tolerated.length} "timing unreliable" info(s) on rows with nothing planted across ${runs.length} runs: ${runs.map((r) => `${r.dir} ${tolerated.filter((t) => t.dir === r.dir).length}`).join(', ')}`);
 for (const name of names) {
   const missing = runs.filter((r) => !r.reports.has(name));
   if (missing.length) {
@@ -171,6 +187,6 @@ for (const name of names) {
   console.log('  measured, per run:');
   for (const r of runs) for (const line of measured(r.reports.get(name))) console.log(`    ${r.dir}: ${line}`);
 }
-console.log(differ ? `${differ} of ${names.length} report(s) differ across ${runs.length} runs` : `IDENTICAL  ${names.length} report(s) across ${runs.length} runs (apart from what is measured, and tolerated "timing unreliable" infos: docs/CONTRACT.md)`);
-if (broken) console.log(`ROWS  ${broken} row failure(s): see PLANTED-MISSING, PLANTED-UNRELIABLE, DECOY-REPORTED, UNRELIABLE-REPEATED and UNRELIABLE-RUN above`);
+console.log(differ ? `${differ} of ${names.length} report(s) differ across ${runs.length} runs` : `IDENTICAL  ${names.length} report(s) across ${runs.length} runs (apart from what is measured, and tolerated "timing unreliable" and "wait not observed" infos: docs/CONTRACT.md)`);
+if (broken) console.log(`ROWS  ${broken} row failure(s): see PLANTED-MISSING, PLANTED-UNRELIABLE, DECOY-REPORTED and the REPEATED and RUN lines above`);
 process.exit(differ || broken ? 1 : 0);

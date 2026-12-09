@@ -3,6 +3,7 @@
 - **Green runs.** A commit is tagged only when its last <!--n:gate-runs-->5<!--/n--> completed CI runs are all green.
 - **Identical trace reports.** The trace reports of those runs, and of a local run on a second machine, must be identical apart from what each finding lists as measured.
 - **Planted rows hold.** Every planted row's finding must be present in every run with the same rule, severity and fingerprint, and must never read "timing unreliable". No row with nothing planted may be an error or a warning.
+- **Clock-dependent infos are set aside.** An info "timing unreliable" or "wait not observed" on a row with nothing planted is counted, not compared. The gate fails if one row has one in two or more runs, or one run has more than two of a kind.
 - **Fits hold.** A planted row judged on a fitted heap slope needs a median R² at least half way from the judge's bar to 1, which is 0.95 for the trace's bar of 0.9.
 - **Its limit.** The gate compares Erlang's own fixture runs. It says nothing about code outside the fixtures.
 
@@ -61,6 +62,27 @@ Source: `scripts/release-gate.sh` run on 8 December 2026 against commit 786d0c3,
 | Fit of L05's two planted trace rows, searchProducts and placeCart | R² 0.999 or above in each of 6 runs, against a bar of 0.9 and a margin of 0.95 |
 
 A run of CI on the tagged tree has <!--n:ci-jobs-->18<!--/n--> jobs when it is a tag's run: the tests, the trace, the release gate, the list of load forms, one job for each load form but L05, and L05's own longer job. CI checks that count against the workflow file and the load forms.
+
+## Why "wait not observed" is set aside
+
+Source: the gate on commit 5f7840a and a control run, both on 9 December 2026 on GitHub-hosted `ubuntu-24.04` runners.
+
+The gate on 5f7840a found an info "wait not observed" on L06's `POST /orders` in 2 of its 5 CI runs (48232968673 on the clean twin, 48236885996 on the planted twin), with gaps of 262.1 and 48.1 ms. None of the 20 CI runs of the earlier gates had one. Control run 48245287422 then ran the L06 trace alone, ten times on each of two commits, in parallel jobs.
+
+| Commit | Runs with the info | Gaps |
+| --- | --- | --- |
+| 786d0c3 (v0.2.1) | 2 of 10 | 56.1 ms (planted twin), 34.8 ms (clean twin) |
+| 5f7840a (0.2.2 before this rule) | 0 of 10 | none |
+
+The released commit shows the info at the same rate, so the runners cause it and the release does not. The runner image and Node were the same that day as for the two gates before it.
+
+| Runs | Runner image | Node |
+| --- | --- | --- |
+| The v0.1.0 gate's 5 CI runs, 21 November 2026 | 20261116.133.1 (2 runs), 20261116.376.1 (3 runs) | 22.23.5 |
+| The v0.2.0 and v0.2.1 gates' 10 CI runs and 5 more on 882a4b4, 7 and 8 December 2026 | 20261129.29.1 | 22.23.5 |
+| The 5 CI runs on 5f7840a and the 20 control jobs, 9 December 2026 | 20261129.29.1 | 22.23.5 |
+
+The info turns on one gap of 20 ms between two retries sent back to back, which a stall on a shared runner can open. Errors and warnings are still compared exactly.
 
 ## Quality gates
 

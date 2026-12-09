@@ -223,7 +223,7 @@ export function run(root) {
     const { verdict, obj } = judgeFetchOptions(cx, init);
     if (verdict === 'bounded') { stats.bounded++; return; }
     if (typeof verdict === 'object') { stats.deferred++; return deferred(call, verdict, [call], 1); }
-    if (verdict === 'unknown') return add(unresolved(call, 'fetch', 'its options or signal come from code ERLANG cannot read'));
+    if (verdict === 'unknown') return add(unresolved(call, 'fetch', 'its options or signal come from code Erlang cannot read'));
     const fix = init === undefined && call.arguments.length === 1 ? auto(call, [appendArgument(fileOf(call), call, `{ ${SIGNAL} }`)])
       : obj.literal && unwrap(init) === obj.literal ? auto(call, [insertProperty(fileOf(call), obj.literal, SIGNAL)])
         : guided([call], 'Pass a signal with a deadline, such as signal: AbortSignal.timeout(ms), in the options this call gets.');
@@ -238,7 +238,7 @@ export function run(root) {
     const index = fn.parameters.indexOf(param);
     const calls = callers.get(fn) ?? [];
     if (!calls.length || depth > MAX_CALLER_DEPTH) {
-      return add(unresolved(inner, 'fetch', depth > MAX_CALLER_DEPTH ? 'its signal is passed down more levels than ERLANG follows' : `its signal comes from a parameter of ${nameOfFunction(fn)}, and nothing in scope calls it`, chain));
+      return add(unresolved(inner, 'fetch', depth > MAX_CALLER_DEPTH ? 'its signal is passed down more levels than Erlang follows' : `its signal comes from a parameter of ${nameOfFunction(fn)}, and nothing in scope calls it`, chain));
     }
     for (const call of calls) {
       const arg = call.arguments[index] ?? param.initializer;
@@ -246,7 +246,7 @@ export function run(root) {
       const here = [call, ...chain];
       if (v === 'bounded') { stats.bounded++; continue; }
       if (typeof v === 'object') { deferred(inner, v, here, depth + 1); continue; }
-      if (v === 'unknown') { add(unresolved(call, 'fetch', `the signal it passes to ${nameOfFunction(fn)} comes from code ERLANG cannot read`, here)); continue; }
+      if (v === 'unknown') { add(unresolved(call, 'fetch', `the signal it passes to ${nameOfFunction(fn)} comes from code Erlang cannot read`, here)); continue; }
       const obj = how === 'object' ? evalObject(cx, call.arguments[index]) : null;
       const fix = how === 'object' && call.arguments[index] === undefined && call.arguments.length === index
         ? auto(call, [appendArgument(fileOf(call), call, `{ ${SIGNAL} }`)])
@@ -272,7 +272,7 @@ export function run(root) {
     }
     if (verdict === 'bounded' || axiosDefaults.global) { stats.bounded++; return; }
     const name = `axios${method ? `.${method}` : ''}`;
-    if (verdict === 'unknown') return add(unresolved(call, 'axios', 'its config comes from code ERLANG cannot read'));
+    if (verdict === 'unknown') return add(unresolved(call, 'axios', 'its config comes from code Erlang cannot read'));
     const fix = config === undefined && call.arguments.length === at ? auto(call, [appendArgument(fileOf(call), call, `{ timeout: ${MS} }`)])
       : obj.literal && unwrap(config) === obj.literal && lookup(obj, 'timeout').absent ? auto(call, [insertProperty(fileOf(call), obj.literal, `timeout: ${MS}`)])
         : guided([call], 'Give this call, or the axios defaults, a timeout other than 0.');
@@ -293,7 +293,7 @@ export function run(root) {
       return;
     }
     if (verdict === 'bounded') { stats.bounded++; return; }
-    if (verdict === 'unknown') return add(unresolved(call, 'got', 'its options come from code ERLANG cannot read'));
+    if (verdict === 'unknown') return add(unresolved(call, 'got', 'its options come from code Erlang cannot read'));
     const fix = options === undefined && call.arguments.length === 1 ? auto(call, [appendArgument(fileOf(call), call, `{ timeout: { request: ${MS} } }`)])
       : obj.literal && unwrap(options) === obj.literal && lookup(obj, 'timeout').absent ? auto(call, [insertProperty(fileOf(call), obj.literal, `timeout: { request: ${MS} }`)])
         : guided([call], 'Give this call, or the got instance, a timeout such as timeout: { request: ms }.');
@@ -319,7 +319,7 @@ export function run(root) {
         continue;
       }
       const unclear = [...rec.none, ...rec.unknown];
-      if (unclear.length) add(unresolved([node, ...unclear], rec.kind, own === 'unknown' ? 'its config comes from code ERLANG cannot read' : 'the config of the calls on it comes from code ERLANG cannot read'));
+      if (unclear.length) add(unresolved([node, ...unclear], rec.kind, own === 'unknown' ? 'its config comes from code Erlang cannot read' : 'the config of the calls on it comes from code Erlang cannot read'));
     }
   }
   const instanceVerdictAxios = (inst) => (axiosDefaults.instances.has(inst.node) ? 'bounded' : judgeTimeoutOptions(cx, inst.config).verdict);
@@ -366,7 +366,7 @@ export function run(root) {
     // The timeout option and req.setTimeout only emit 'timeout'; the request
     // ends only if a handler destroys or aborts it.
     if (sig === 'bounded' || ((option || h.timer) && h.destroys)) { stats.bounded++; return; }
-    if (sig === 'unknown' || typeof sig === 'object' || t.open) return add(unresolved(call, `node:${module}`, 'its options come from code ERLANG cannot read'));
+    if (sig === 'unknown' || typeof sig === 'object' || t.open) return add(unresolved(call, `node:${module}`, 'its options come from code Erlang cannot read'));
     const name = `${module}.${method}${inName(call)}`;
     if (option || h.timer) {
       const how = option ? 'the timeout option' : 'setTimeout on the request';
@@ -458,7 +458,7 @@ export function run(root) {
     const query = state(['statement_timeout', 'query_timeout']);
     const connect = state(['connectionTimeoutMillis']);
     if (query === 'set' && connect === 'set') { stats.bounded++; return; }
-    if (query === 'unknown' || connect === 'unknown') return add(unresolved(node, 'pg', 'its config comes from code ERLANG cannot read'));
+    if (query === 'unknown' || connect === 'unknown') return add(unresolved(node, 'pg', 'its config comes from code Erlang cannot read'));
     const missing = [query === 'absent' ? 'statement_timeout' : null, connect === 'absent' ? 'connectionTimeoutMillis' : null].filter(Boolean);
     const props = missing.map((k) => `${k}: ${MS}`).join(', ');
     const fix = config === undefined && (node.arguments?.length ?? 0) === 0 ? auto(node, [appendArgument(fileOf(node), node, `{ ${props} }`)])
@@ -483,7 +483,7 @@ export function run(root) {
   }
   function inName(node) { const s = symbolAt(node); return s ? ` in ${s}` : ''; }
   function auto(node, edits) {
-    if (edits.some((e) => !e)) return guided([node], 'Add a deadline to this call; its shape is one ERLANG does not edit automatically.');
+    if (edits.some((e) => !e)) return guided([node], 'Add a deadline to this call; its shape is one Erlang does not edit automatically.');
     return { kind: 'auto', edits, note: AUTO_NOTE };
   }
   function guided(nodes, note) {
@@ -499,7 +499,7 @@ export function run(root) {
   function unresolved(nodes, client, why, chain) {
     const list = chain ?? [nodes].flat();
     const head = list[0];
-    const fix = guided([head], 'Set the deadline at this call, after anything spread into its options, so it does not depend on code ERLANG cannot read: signal: AbortSignal.timeout(ms) for fetch and http, timeout for axios and got, statement_timeout and connectionTimeoutMillis for pg.');
+    const fix = guided([head], 'Set the deadline at this call, after anything spread into its options, so it does not depend on code Erlang cannot read: signal: AbortSignal.timeout(ms) for fetch and http, timeout for axios and got, statement_timeout and connectionTimeoutMillis for pg.');
     return make(list, client, 'info', `Whether this ${client} call${inName(head)} has a deadline is unknown: ${why}.`, fix, { unresolved: true, via: !!chain && chain.length > 1 });
   }
   // A finding's parts: where it is and which client, and for a call through

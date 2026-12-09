@@ -537,7 +537,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     let severity = i.severity;
     let message = `${subject}${at}: ${i.what}.`;
     const unsure = !H.handlers.length;
-    if (unsure) { severity = 'info'; message += ' Unknown: ERLANG found no request handler, so whether a request waits on this is unknown (name entry points under handlers in erlang.config.json).'; }
+    if (unsure) { severity = 'info'; message += ' Unknown: Erlang found no request handler, so whether a request waits on this is unknown (name entry points under handlers in erlang.config.json).'; }
     const eps = [];
     for (const h of reach) if (h.endpoint && !eps.some((x) => x.method === h.endpoint.method && x.route === h.endpoint.route)) eps.push(h.endpoint);
     const policy = Object.fromEntries(Object.entries(i.policy).filter(([, v]) => v !== undefined));

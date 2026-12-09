@@ -20,7 +20,7 @@ K6="${ERLANG_K6:-k6}"
 say() { printf '%s\n' "load smoke: $*"; }
 
 if ! command -v "$K6" > /dev/null 2>&1; then
-  say "SKIPPED: k6 is not installed (ERLANG never installs it). Install k6 to exercise load mode before a push; CI's load jobs run it either way."
+  say "SKIPPED: k6 is not installed (Erlang never installs it). Install k6 to exercise load mode before a push; CI's load jobs run it either way."
   exit 0
 fi
 if ! docker info > /dev/null 2>&1; then
@@ -40,7 +40,7 @@ fi
 rc=0
 ERLANG_LOAD_SMOKE=1 ERLANG_LOCK_WAIT_S=0 ERLANG_K6="$K6" bash scripts/trace.sh --load "$FORM" || rc=$?
 if [ "$rc" = "75" ]; then
-  say "SKIPPED: ITTEN's timing lock is active; no load is generated while it is."
+  say "SKIPPED: Itten's timing lock is active; no load is generated while it is."
   exit 0
 fi
 if [ "$rc" != "0" ]; then

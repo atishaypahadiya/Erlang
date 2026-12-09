@@ -22,8 +22,7 @@ import * as GUARD from '../lib/load-guard.js';
 import { warmupFor, FALLBACK_WARMUP } from '../lib/scope.js';
 import { scenario } from '../lib/k6-scenario.js';
 import { scenario as k6Scenario } from '../lib/k6-scenario.js';
-import { applyExpected } from './fixture-test.js';
-import { score } from '../core/fixture-score.js';
+import { score, passed as pairPasses } from '../core/fixture-score.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist', 'unit');
@@ -177,14 +176,14 @@ console.log('\nITTEN\'s timing lock (honoured, never written)');
   ok('stale: now at expires', seen['timing-3.json'] === 'stale');
   ok('a file that cannot be parsed counts as active', seen['timing-4.json'] === 'active');
   ok('a lock in another format, live pid, future expiry, counts as active (docs/decisions.md, Q5)', seen['timing-5.json'] === 'active');
-  ok('describe names the file, phase, project, pid and expiry', /timing-1\.json: ITTEN benchmark run of shop, pid 4242, until 2026-11-19T12:10:00Z/.test(LOCK.describe(LOCK.active({ env, now, isAlive })[0])));
+  ok('describe names the file, phase, project, pid and expiry', /timing-1\.json: Itten benchmark run of shop, pid 4242, until 2026-11-19T12:10:00Z/.test(LOCK.describe(LOCK.active({ env, now, isAlive })[0])));
   const t0 = Date.now();
   const lines = [];
   const waitLog = join(OUT, 'lock-waits.jsonl');
   rmSync(waitLog, { force: true });
   const held = await LOCK.waitForNoLock({ env, now, isAlive, limitMs: 1500, log: (l) => lines.push(l), logFile: waitLog, label: 'unit' });
   const rec = existsSync(waitLog) ? JSON.parse(readFileSync(waitLog, 'utf8').trim().split('\n').at(-1)) : null;
-  ok('a wait is logged with the lock\'s phase, taken and expires, then how long it lasted and the total; one JSON line per wait', /^lock-wait: unit: waiting on ITTEN's lock: phase \S+, taken \S+, expires \S+/.test(lines[0] ?? '') && /waited \d+\.\d s .*limit reached; total waited by this process \d+\.\d s/.test(lines.at(-1) ?? '') && rec?.outcome === 'limit reached' && rec.ms >= 1000 && rec.segments.length >= 1 && 'phase' in rec.segments[0] && 'expires' in rec.segments[0], lines.join(' | '));
+  ok('a wait is logged with the lock\'s phase, taken and expires, then how long it lasted and the total; one JSON line per wait', /^lock-wait: unit: waiting on Itten's lock: phase \S+, taken \S+, expires \S+/.test(lines[0] ?? '') && /waited \d+\.\d s .*limit reached; total waited by this process \d+\.\d s/.test(lines.at(-1) ?? '') && rec?.outcome === 'limit reached' && rec.ms >= 1000 && rec.segments.length >= 1 && 'phase' in rec.segments[0] && 'expires' in rec.segments[0], lines.join(' | '));
   ok('waitForNoLock rereads until its limit, then returns the active lock', !!held && Date.now() - t0 >= 1400, `${Date.now() - t0} ms`);
   ok('nothing in the lock directory is written or deleted', Object.entries(before).every(([f, t]) => existsSync(join(dir, f)) && readFileSync(join(dir, f), 'utf8') === t) && readdirSync(dir).length === Object.keys(files).length);
   for (const f of ['timing-1.json', 'timing-4.json', 'timing-5.json']) rmSync(join(dir, f));
@@ -531,7 +530,7 @@ console.log('\nMeasured and declared values; the release gate\'s comparison');
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log('\nThe release gate\'s rows: planted, decoys, and "timing unreliable" infos');
+console.log('\nThe release gate\'s rows: planted, decoys, and "timing unreliable" and "wait not observed" infos');
 {
   // L11's trace form: three planted rows (fixtures/L11-cold-start/trace/trace.json).
   const dir = join(OUT, 'gate');
@@ -560,6 +559,15 @@ console.log('\nThe release gate\'s rows: planted, decoys, and "timing unreliable
   ok('  three in one run, on different rows: fails (at most two a run)', three.code === 1 && /^UNRELIABLE-RUN  .*run5: 3 "timing unreliable" infos/m.test(three.text) && !/^UNRELIABLE-REPEATED/m.test(three.text), three.text);
   const two = gate(five((k) => ({ planted: k === 4 ? [...planted(), orders] : planted(), clean: k === 4 ? [prices] : [] })));
   ok('  two in one run, on different rows: holds', two.code === 0, two.text);
+  // "Wait not observed" (retry-policy, RTY-03) turns on wall-clock time between
+  // two retries, so the gate sets it aside as it does "timing unreliable".
+  const wait = { check: 'retry-policy', rules: ['RTY-03'], severity: 'info', fingerprint: 'retry-policy|POST /orders|RTY-03|fraud.test|trace', where: { endpoints: [{ method: 'POST', route: '/orders' }] }, message: 'Wait not observed', measured: ['message', 'erlang.trace.gaps'], erlang: { unresolved: true, trace: { judge: 'attempts', gaps: [262.1] } } };
+  const waitOnce = gate(five((k) => ({ planted: k === 3 ? [...planted(), wait] : planted(), clean: k === 2 ? [wait] : [] })));
+  ok('  an info "wait not observed" on a row with nothing planted, once in each twin: no difference; counted on its own', waitOnce.code === 0 && /^WAIT-INFO  L11-cold-start\/clean\/report\.json: retry-policy RTY-03 POST \/orders in .*run3 /m.test(waitOnce.text) && /WAIT-COUNT  2 /.test(waitOnce.text) && /UNRELIABLE-COUNT  0 /.test(waitOnce.text), waitOnce.text);
+  const waitTwice = gate(five((k) => ({ planted: planted(), clean: k === 0 || k === 2 ? [wait] : [] })));
+  ok('  the same row in two of the five runs: fails', waitTwice.code === 1 && /^WAIT-REPEATED  L11-cold-start\/clean\/report\.json: retry-policy RTY-03 POST \/orders: "wait not observed" in 2 runs/m.test(waitTwice.text), waitTwice.text);
+  const waitWarning = gate(five((k) => ({ planted: planted(), clean: k === 2 ? [{ ...wait, severity: 'warning' }] : [] })));
+  ok('  control: the same finding as a warning is not set aside: the gate fails', waitWarning.code === 1 && /^DECOY-REPORTED  /m.test(waitWarning.text) && !/^WAIT-INFO/m.test(waitWarning.text), waitWarning.text);
   const plantedInfo = gate(five((k) => ({ planted: planted(k === 0 ? { '/regions/:postcode': finding('GET', '/regions/:postcode', 'info', false) } : {}), clean: [] })));
   ok('  a planted row reading "timing unreliable" in one run: fails', plantedInfo.code === 1 && /^PLANTED-UNRELIABLE  L11-cold-start\/planted\/report\.json: cold-start STB-10 GET \/regions\/:postcode reads "timing unreliable" in .*run1/m.test(plantedInfo.text), plantedInfo.text);
   const missing = gate(five((k) => ({ planted: planted(k === 3 ? { '/checkout/countries': null } : {}), clean: [] })));
@@ -798,7 +806,7 @@ console.log('\nTimed trace forms: unreliable is never a pass');
   rmSync(form, { recursive: true, force: true });
 }
 
-console.log('\nThe edit unit (shared with ITTEN and KERCKHOFFS)');
+console.log('\nThe edit unit (shared with Itten and Kerckhoffs)');
 {
   const dir = join(OUT, 'edit-unit');
   const fresh = (files) => { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); for (const [f, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), t); } };
@@ -926,7 +934,7 @@ console.log('\nunbounded-query: sinks, caps and statements');
   expectFindings('A statement built at run time is not judged', { 'app.js': fastify("import { sqlFor } from './sql.js';\napp.get('/e', async function e(request) {\n  return (await pool.query(sqlFor(request.query.t))).rows;\n});\n") }, [], UQ);
   const express = (body) => `import express from 'express';\nimport { prisma } from './db.js';\nconst app = express();\n${body}`;
   expectFindings('findMany with a range filter on the key is not bounded by it', { 'db.js': PRISMA, 'app.js': express("app.get('/e', async (req, res) => {\n  res.json(await prisma.event.findMany({ where: { id: { gt: Number(req.query.after) } } }));\n});\n") }, [['error', 'app.js', 5, 'guided']], UQ);
-  expectFindings('findMany options spread from code ERLANG cannot read are not judged', { 'db.js': PRISMA, 'app.js': express("import { listOptions } from 'shared-config';\napp.get('/e', async (req, res) => {\n  res.json(await prisma.event.findMany({ ...listOptions }));\n});\n") }, [], UQ);
+  expectFindings('findMany options spread from code Erlang cannot read are not judged', { 'db.js': PRISMA, 'app.js': express("import { listOptions } from 'shared-config';\napp.get('/e', async (req, res) => {\n  res.json(await prisma.event.findMany({ ...listOptions }));\n});\n") }, [], UQ);
   expectFindings('Rows whose length alone is sent: a warning, not an error', { 'db.js': PRISMA, 'app.js': express("app.get('/e', async (req, res) => {\n  const all = await prisma.event.findMany();\n  res.json({ total: all.length });\n});\n") }, [['warning', 'app.js', 5, 'guided']], UQ);
   const job = "import { prisma } from './db.js';\nexport async function report() {\n  return prisma.event.findMany();\n}\n";
   expectFindings('No handler found: info', { 'db.js': PRISMA, 'jobs.js': job }, [['info', 'jobs.js', 3, 'guided']], UQ);
@@ -960,7 +968,7 @@ console.log('\npool-sizing: deployments, limits and lifetimes');
   expectFindings('Kubernetes with no limit in the repository: info', { 'src/db.js': pg('max: 10'), 'src/server.js': server, 'k8s/api.yaml': k8s(3) }, [['info', 'src/db.js', 2, 'guided']], PS);
   expectFindings('  the limit named in erlang.config.json: 3 × 10 within 97, nothing', { 'src/db.js': pg('max: 10'), 'src/server.js': server, 'k8s/api.yaml': k8s(3), 'erlang.config.json': JSON.stringify({ database: { maxConnections: 100 } }) }, [], PS);
   expectFindings('Helm-templated replicas are unknown: info', { 'src/db.js': pg('max: 10'), 'src/server.js': server, 'k8s/api.yaml': k8s('"{{ .Values.replicas }}"'), 'erlang.config.json': JSON.stringify({ database: { maxConnections: 100 } }) }, [['info', 'src/db.js', 2, 'guided']], PS);
-  expectFindings('A pool from a max ERLANG cannot read (an env variable): info', { 'src/db.js': pg('max: Number(process.env.PG_MAX)'), 'src/server.js': server, 'docker-compose.yml': compose('    command: node src/server.js\n') }, [['info', 'src/db.js', 2, 'guided']], PS);
+  expectFindings('A pool from a max Erlang cannot read (an env variable): info', { 'src/db.js': pg('max: Number(process.env.PG_MAX)'), 'src/server.js': server, 'docker-compose.yml': compose('    command: node src/server.js\n') }, [['info', 'src/db.js', 2, 'guided']], PS);
   expectFindings('vercel.json: instances unbounded, info', { 'src/db.js': pg('max: 5'), 'src/server.js': server, 'vercel.json': '{}' }, [['info', 'src/db.js', 2, 'guided']], PS);
   expectFindings('No deployment file: nothing to count', { 'src/db.js': pg('max: 500'), 'src/server.js': server }, [], PS);
   const handler = (body) => `import Fastify from 'fastify';\nimport pg from 'pg';\nconst app = Fastify();\nlet cached;\n${body}\napp.listen({ port: 3000 });\n`;
@@ -1310,13 +1318,16 @@ console.log('\nShared rules: the timing lock and expected rows');
   ok('timing: unreliable makes a finding info, reliable keeps its severity', TIMING.severityUnder('error', j([1, 2])) === 'info' && TIMING.severityUnder('error', j([100, 101, 102])) === 'error');
   const f = (severity, file) => ({ check: 'x', severity, fingerprint: `${file}|${severity}`, message: '', where: { locations: [{ file, line: 1 }] } });
   const rep = (...findings) => ({ schema: 'report/1', status: 'complete', findings });
-  const spec = { defects: [{ id: 'D', check: 'x', where: { file: 'a.js' } }], decoys: [], expected: [{ id: 'E', check: 'x', where: { file: 'b.js' } }] };
-  const both = applyExpected(spec, { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep(f('info', 'b.js')) });
-  const scored = score(spec, both.reports);
-  ok('expected: an info finding on both twins is set aside, neither catch nor false positive', !both.problems.length && scored.recall === 1 && scored.falsePositives.length === 0 && both.setAside.length === 2, JSON.stringify(both.problems));
-  ok('  control: without expected rows the same reports give a false positive', score(spec, { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep(f('info', 'b.js')) }).falsePositives.length === 2);
-  ok('expected: missing from the clean twin is a problem', applyExpected(spec, { planted: rep(f('info', 'b.js')), clean: rep() }).problems.some((p) => p.includes('not reported on the clean twin')));
-  ok('expected: reported as a warning is a problem', applyExpected(spec, { planted: rep(f('warning', 'b.js')), clean: rep(f('warning', 'b.js')) }).problems.some((p) => p.includes('must be info')));
+  const spec = { defects: [{ id: 'D', check: 'x', where: { file: 'a.js' } }], decoys: [], expected: [{ id: 'E', check: 'x', where: { file: 'b.js' }, severity: 'info' }] };
+  const reports = { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep(f('info', 'b.js')) };
+  const scored = score(spec, reports);
+  ok('expected: an info finding on both twins is set aside, neither catch nor false positive', pairPasses(scored) && scored.recall === 1 && scored.falsePositives.length === 0 && scored.expected === 1 && !scored.expectedMissing.length, JSON.stringify(scored.expectedRows));
+  const without = score({ ...spec, expected: [] }, reports);
+  ok('  control: without expected rows the same reports give a false positive', without.falsePositives.length === 2 && !pairPasses(without), JSON.stringify(without.falsePositives.map((x) => x.twin)));
+  const absent = score(spec, { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep() });
+  ok('expected: missing from the clean twin fails the pair', !pairPasses(absent) && absent.expectedMissing.includes('E') && absent.falsePositives.length === 0);
+  const loud = score(spec, { planted: rep(f('error', 'a.js'), f('warning', 'b.js')), clean: rep(f('warning', 'b.js')) });
+  ok('expected: reported as a warning is not the expected row: the row is missing and the warnings are false positives', !pairPasses(loud) && loud.expectedMissing.includes('E') && loud.falsePositives.length === 2);
 }
 
 console.log('\nIsolation and scope');
@@ -1349,7 +1360,7 @@ ok('describe() gives a Plain error\'s own words, and only the kind and position 
 {
   const dir = subject({ 'big.js': `export const s = '${'x'.repeat(1024 * 1024)}';\n` });
   const r = scanOf(dir);
-  ok('A file over 1 MiB is not read as source: partial, with the reason in ERLANG\'s own words', r.status === 'partial' && /big\.js: not read, an error stopped it \(larger than \d+ bytes/.test(r.reason), r.reason);
+  ok('A file over 1 MiB is not read as source: partial, with the reason in Erlang\'s own words', r.status === 'partial' && /big\.js: not read, an error stopped it \(larger than \d+ bytes/.test(r.reason), r.reason);
 }
 
 // Fit quality (scripts/fit-margin.js; the owner, 21 November 2026).

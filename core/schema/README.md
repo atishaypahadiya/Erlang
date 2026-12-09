@@ -1,8 +1,8 @@
 # The shared contract
 
-`finding.schema.json` and `report.schema.json` are copies of ITTEN's `schema/finding.schema.json` and `schema/report.schema.json` at the release tag `v0.3.5` (commit `f79c18f`), where finding/1 and report/1 are released. `../schema.js` is ITTEN's validator at the same tag (`scripts/lib/schema.js`), with only its header comment changed.
+`finding.schema.json` and `report.schema.json` are copies of Itten's `schema/finding.schema.json` and `schema/report.schema.json` at the release tag `v0.3.5` (commit `f79c18f`), where finding/1 and report/1 are released. `../schema.js` is Itten's validator at the same tag (`scripts/lib/schema.js`), with only its header comment changed.
 
-They were read with `git show v0.3.5:<path>` and nothing in ITTEN was written. They replace the copy taken from the unmerged `release/0.3.5` branch at `0b8837b`. Between the two, only `location.symbol`'s description changed: it now reads "The function, method, class or variable", which covers the variable name `secret-public-prefix` puts there. `report.schema.json` and the validator are unchanged. To update after the contract changes, copy the files from the new release tag the same way, record it here, and run `npm test`.
+They were read with `git show v0.3.5:<path>` and nothing in Itten was written. They replace the copy taken from the unmerged `release/0.3.5` branch at `0b8837b`. Between the two, only `location.symbol`'s description changed: it now reads "The function, method, class or variable", which covers the variable name `secret-public-prefix` puts there. `report.schema.json` and the validator are unchanged. To update after the contract changes, copy the files from the new release tag the same way, record it here, and run `npm test`.
 
 | File | SHA-256 at v0.3.5 |
 |---|---|

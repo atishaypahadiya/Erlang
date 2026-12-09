@@ -234,7 +234,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     const who = named ?? (reach.length ? `The ${reach[0].label} handler` : 'Module code');
     const name = bound.decl.name.text;
     const checkout = locationOf(call);
-    const unsure = H.handlers.length ? null : ' ERLANG found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
+    const unsure = H.handlers.length ? null : ' Erlang found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
     const base = { endpoints, unsure };
 
     if (released) stats.releasedEveryPath++;

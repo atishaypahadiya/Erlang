@@ -551,9 +551,9 @@ function primingRoutesOf(n) {
 
 for (const twin of ['planted', 'clean']) {
   // Itten's timing lock, reread immediately before each twin starts.
-  const held = await waitForNoLock({ label: `trace ${spec.fixture} ${spec.form} ${twin}`, limitMs: 1000 * Number(process.env.ERLANG_LOCK_WAIT_S ?? 600), onWait: (l) => console.error(`trace: waiting for ITTEN's timing lock: ${describeLock(l)}`) });
+  const held = await waitForNoLock({ label: `trace ${spec.fixture} ${spec.form} ${twin}`, limitMs: 1000 * Number(process.env.ERLANG_LOCK_WAIT_S ?? 600), onWait: (l) => console.error(`trace: waiting for Itten's timing lock: ${describeLock(l)}`) });
   if (held) {
-    console.error(`trace: ITTEN's timing lock is still active; not starting the ${twin} twin. ${describeLock(held)}`);
+    console.error(`trace: Itten's timing lock is still active; not starting the ${twin} twin. ${describeLock(held)}`);
     process.exit(EXIT_LOCKED);
   }
   const out = join(outDir, twin);
@@ -672,7 +672,7 @@ async function loadMain() {
   try { checkRun(spec, caps); } catch (e) { if (e instanceof Refused) { console.error(`load: refused: ${e.message}`); process.exit(2); } throw e; }
   const k6 = process.env.ERLANG_K6 || 'k6';
   const v = spawnSync(k6, ['version'], { encoding: 'utf8' });
-  if (v.status !== 0) { console.error('load: k6 is not on the path. Install it from https://grafana.com/docs/k6/latest/set-up/install-k6/ (ERLANG runs it as a separate program and does not install it), or set ERLANG_K6 to its path.'); process.exit(2); }
+  if (v.status !== 0) { console.error('load: k6 is not on the path. Install it from https://grafana.com/docs/k6/latest/set-up/install-k6/ (Erlang runs it as a separate program and does not install it), or set ERLANG_K6 to its path.'); process.exit(2); }
   const lockWait = 1000 * Number(process.env.ERLANG_LOCK_WAIT_S ?? 600);
   const scale = spec.scale ?? 1;
   const raw = { ...(SMOKE ? { smoke: true, unjudged: true } : {}), profile: mode, caps, k6: v.stdout.trim().split('\n')[0], image: process.env.ERLANG_TRACE_IMAGE ?? null, started: new Date().toISOString(), fixture: spec.fixture, form: spec.form, scale, repeats: [] };
@@ -705,20 +705,20 @@ async function loadMain() {
       try {
         for (const step of spec.steps) {
           if (step.restart) { await app.stop(); app = await serve(work, scale, log); }
-          const held = await waitForNoLock({ label: `load ${spec.fixture} ${twin} repeat ${k + 1} ${step.id}`, limitMs: lockWait, onWait: (l) => console.error(`load: waiting for ITTEN's timing lock: ${describeLock(l)}`) });
-          if (held) { console.error(`load: ITTEN's timing lock is still active; not starting step ${step.id}. ${describeLock(held)}`); process.exit(EXIT_LOCKED); }
+          const held = await waitForNoLock({ label: `load ${spec.fixture} ${twin} repeat ${k + 1} ${step.id}`, limitMs: lockWait, onWait: (l) => console.error(`load: waiting for Itten's timing lock: ${describeLock(l)}`) });
+          if (held) { console.error(`load: Itten's timing lock is still active; not starting step ${step.id}. ${describeLock(held)}`); process.exit(EXIT_LOCKED); }
           stubFor(step.upstream ?? {});
           const before = environment();
           const result = await runK6(k6, app, step, join(out, `r${k + 1}-${step.id}`), caps);
           const after = SMOKE ? { ...environment(), cooledAfterS: null, smoke: true } : await cooled();
-          console.log(`load: ${spec.fixture} ${twin} repeat ${k + 1} ${step.id}: ${result.interrupted ? 'interrupted by ITTEN\'s lock' : `${result.counts.requests} requests, ${result.counts.ok} ok, ${result.counts.refused} refused, ${result.counts.failed} failed`}`);
+          console.log(`load: ${spec.fixture} ${twin} repeat ${k + 1} ${step.id}: ${result.interrupted ? 'interrupted by Itten\'s lock' : `${result.counts.requests} requests, ${result.counts.ok} ok, ${result.counts.refused} refused, ${result.counts.failed} failed`}`);
           steps.push({ id: step.id, method: step.method ?? 'GET', path: step.path, route: step.route ?? routeOf(app.routes, step.method ?? 'GET', step.path), rate: step.rate, seconds: step.seconds, ...result, environment: { before, after } });
           if (result.interrupted) break;
         }
       } finally { await app.stop(); }
       if (!steps.some((s) => s.interrupted)) { rep[twin] = { tables, steps }; break; }
-      if (attempt >= LOAD_ATTEMPTS) { console.error(`load: ${spec.fixture} ${twin} repeat ${k + 1} was interrupted by ITTEN's lock ${attempt} times; stopping.`); process.exit(EXIT_LOCKED); }
-      console.error(`load: ${spec.fixture} ${twin} repeat ${k + 1}: running it again once ITTEN's lock is gone (attempt ${attempt + 1} of ${LOAD_ATTEMPTS})`);
+      if (attempt >= LOAD_ATTEMPTS) { console.error(`load: ${spec.fixture} ${twin} repeat ${k + 1} was interrupted by Itten's lock ${attempt} times; stopping.`); process.exit(EXIT_LOCKED); }
+      console.error(`load: ${spec.fixture} ${twin} repeat ${k + 1}: running it again once Itten's lock is gone (attempt ${attempt + 1} of ${LOAD_ATTEMPTS})`);
       }
     }
     raw.repeats.push(rep);

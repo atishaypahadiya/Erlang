@@ -1,7 +1,7 @@
 // report/1: one run of one specialist on one subject, and its findings.
 //
 // Pinned to the released contract: core/schema/report.schema.json is a copy
-// of ITTEN's schema/report.schema.json at the release tag v0.3.5. See
+// of Itten's schema/report.schema.json at the release tag v0.3.5. See
 // core/schema/README.md.
 //
 // Shared code: nothing here imports from a specialist.
