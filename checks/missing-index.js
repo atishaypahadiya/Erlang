@@ -276,7 +276,7 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
     }
     parts.push('Static analysis sees no table sizes or plans (DAT-03, DAT-07): a table that stays small can be named under smallTables in erlang.config.json.');
     let message = parts.join(' ');
-    if (unsure) message += ' Unknown: ERLANG found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
+    if (unsure) message += ' Unknown: Erlang found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
     const eps = [];
     for (const u of uses) for (const h of u.reach) if (h.endpoint && !eps.some((x) => x.method === h.endpoint.method && x.route === h.endpoint.route)) eps.push(h.endpoint);
     findings.push({

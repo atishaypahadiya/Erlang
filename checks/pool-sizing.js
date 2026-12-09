@@ -90,7 +90,7 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
       const adapter = lookup(opts, 'adapter');
       const a = !adapter.absent && !adapter.open ? madeAt(adapter.value) : null;
       if (a) return sizeOf(a);
-      if (!adapter.absent) return { at: m, max: null, why: 'a Prisma client whose adapter ERLANG cannot read' };
+      if (!adapter.absent) return { at: m, max: null, why: 'a Prisma client whose adapter Erlang cannot read' };
       return { at: m, max: null, why: "Prisma's own pool, num_physical_cpus × 2 + 1 unless the URL sets connection_limit" };
     }
     if (m.kind === 'PrismaPg') {
@@ -101,10 +101,10 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
     const opts = evalObject(cx, obj);
     const max = lookup(opts, 'max');
     const literal = obj && ts.isObjectLiteralExpression(obj) ? obj : null;
-    if (max.open) return { at: m, max: null, why: `${m.kind} options ERLANG cannot read` };
+    if (max.open) return { at: m, max: null, why: `${m.kind} options Erlang cannot read` };
     if (max.absent) return { at: m, max: PG_DEFAULT_MAX, why: `${m.kind} with no max: pg's default ${PG_DEFAULT_MAX}`, options: literal };
     const v = numberOf(max.value);
-    return v === null ? { at: m, max: null, why: `${m.kind} max ${max.value.getText()}, not a number ERLANG can read`, value: max.value }
+    return v === null ? { at: m, max: null, why: `${m.kind} max ${max.value.getText()}, not a number Erlang can read`, value: max.value }
       : { at: m, max: v, why: `${m.kind} max ${v}`, value: max.value, literal: ts.isNumericLiteral(unwrap(max.value)) };
   }
   function numberOf(e, depth = 0) {

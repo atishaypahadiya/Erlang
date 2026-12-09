@@ -151,7 +151,7 @@ function judgeTwin(raw, twin) {
   const out = [];
   const env = environments(raw);
   const interrupted = raw.repeats.some((rep) => ['planted', 'clean'].some((t) => rep[t].steps.some((s) => s.interrupted)));
-  if (interrupted) throw new Error('a step was interrupted by ITTEN\'s timing lock; its results are discarded: run the form again');
+  if (interrupted) throw new Error('a step was interrupted by Itten\'s timing lock; its results are discarded: run the form again');
 
   if (spec.judge === 'shedding') {
     for (const id of spec.control ?? []) {

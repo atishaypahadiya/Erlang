@@ -42,7 +42,7 @@ export function run(root, { handlers: brief = [] } = {}) {
   const db = databases(cx);
   const stats = { files: files.size, handlers: H.handlers.length, reads: 0, inLoops: 0, aggregates: 0, skipped: { dependsOnLoop: 0, outsideRequests: 0, writeBetween: 0, cached: 0, notGet: 0 }, notes: [...H.notes] };
   const findings = [];
-  const unsure = H.handlers.length ? null : ' ERLANG found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
+  const unsure = H.handlers.length ? null : ' Erlang found no request handler, so whether a request runs this is unknown (name entry points under handlers in erlang.config.json).';
 
   const lineOf = (n) => n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1;
   const fileOf = (n) => relOf(n.getSourceFile().fileName);
