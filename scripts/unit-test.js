@@ -530,7 +530,7 @@ console.log('\nMeasured and declared values; the release gate\'s comparison');
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log('\nThe release gate\'s rows: planted, decoys, and "timing unreliable" infos');
+console.log('\nThe release gate\'s rows: planted, decoys, and "timing unreliable" and "wait not observed" infos');
 {
   // L11's trace form: three planted rows (fixtures/L11-cold-start/trace/trace.json).
   const dir = join(OUT, 'gate');
@@ -559,6 +559,15 @@ console.log('\nThe release gate\'s rows: planted, decoys, and "timing unreliable
   ok('  three in one run, on different rows: fails (at most two a run)', three.code === 1 && /^UNRELIABLE-RUN  .*run5: 3 "timing unreliable" infos/m.test(three.text) && !/^UNRELIABLE-REPEATED/m.test(three.text), three.text);
   const two = gate(five((k) => ({ planted: k === 4 ? [...planted(), orders] : planted(), clean: k === 4 ? [prices] : [] })));
   ok('  two in one run, on different rows: holds', two.code === 0, two.text);
+  // "Wait not observed" (retry-policy, RTY-03) turns on wall-clock time between
+  // two retries, so the gate sets it aside as it does "timing unreliable".
+  const wait = { check: 'retry-policy', rules: ['RTY-03'], severity: 'info', fingerprint: 'retry-policy|POST /orders|RTY-03|fraud.test|trace', where: { endpoints: [{ method: 'POST', route: '/orders' }] }, message: 'Wait not observed', measured: ['message', 'erlang.trace.gaps'], erlang: { unresolved: true, trace: { judge: 'attempts', gaps: [262.1] } } };
+  const waitOnce = gate(five((k) => ({ planted: k === 3 ? [...planted(), wait] : planted(), clean: k === 2 ? [wait] : [] })));
+  ok('  an info "wait not observed" on a row with nothing planted, once in each twin: no difference; counted on its own', waitOnce.code === 0 && /^WAIT-INFO  L11-cold-start\/clean\/report\.json: retry-policy RTY-03 POST \/orders in .*run3 /m.test(waitOnce.text) && /WAIT-COUNT  2 /.test(waitOnce.text) && /UNRELIABLE-COUNT  0 /.test(waitOnce.text), waitOnce.text);
+  const waitTwice = gate(five((k) => ({ planted: planted(), clean: k === 0 || k === 2 ? [wait] : [] })));
+  ok('  the same row in two of the five runs: fails', waitTwice.code === 1 && /^WAIT-REPEATED  L11-cold-start\/clean\/report\.json: retry-policy RTY-03 POST \/orders: "wait not observed" in 2 runs/m.test(waitTwice.text), waitTwice.text);
+  const waitWarning = gate(five((k) => ({ planted: planted(), clean: k === 2 ? [{ ...wait, severity: 'warning' }] : [] })));
+  ok('  control: the same finding as a warning is not set aside: the gate fails', waitWarning.code === 1 && /^DECOY-REPORTED  /m.test(waitWarning.text) && !/^WAIT-INFO/m.test(waitWarning.text), waitWarning.text);
   const plantedInfo = gate(five((k) => ({ planted: planted(k === 0 ? { '/regions/:postcode': finding('GET', '/regions/:postcode', 'info', false) } : {}), clean: [] })));
   ok('  a planted row reading "timing unreliable" in one run: fails', plantedInfo.code === 1 && /^PLANTED-UNRELIABLE  L11-cold-start\/planted\/report\.json: cold-start STB-10 GET \/regions\/:postcode reads "timing unreliable" in .*run1/m.test(plantedInfo.text), plantedInfo.text);
   const missing = gate(five((k) => ({ planted: planted(k === 3 ? { '/checkout/countries': null } : {}), clean: [] })));

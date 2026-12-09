@@ -8,7 +8,7 @@
 - **Changed: shared core.** `core/` is now copied from Kerckhoffs 0.4.1 (commit d3edf87). Its fixture scorer sets expected rows aside itself and fails a pair that misses one on either twin, so the fixture test's own layer for that is removed. The scorer can also match a row by endpoint, which Erlang's fixtures do not use. The finding/1 and report/1 schemas are unchanged, and the Itten contract stays pinned at v0.3.5 (f79c18f).
 - **Baseline-affecting.** Nothing moves. Every finding keeps its fingerprint, which is built from the check, the place and the kind and never from the message. A tool that matches on message text sees the new letter case.
 - **Exit codes.** Nothing moves.
-- **Contract changes.** None. No report field is added, removed or renamed, and the tool id `erlang` and every enum value stay as they are.
+- **Contract changes.** One, in the release gate and not in what `erlang` writes: the gate sets an info "wait not observed" on a row with nothing planted aside, as it does "timing unreliable", because a stall on a shared runner can open the 20 ms gap it turns on. The control is recorded in `docs/release-gate.md`. No report field is added, removed or renamed, and the tool id `erlang` and every enum value stay as they are.
 
 ## 0.2.1
 

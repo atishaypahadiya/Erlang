@@ -134,12 +134,13 @@ A commit is tagged `v*` only when the release gate holds for it (`scripts/releas
    - `message`, when the finding carries its template, which is compared instead; without one, the message is compared with its numbers masked, as finding/1 reads `"message"`.
    - the report's `started` and `environment`.
    - the report's own measured run-level paths, which it lists in `erlang.measured` (the trace's warm-up times, `erlang.trace.warmup.runs[].ms`), as a finding lists its own; any run-level field not listed there is compared.
-   - an info "timing unreliable" finding on a row with nothing planted (below).
+   - an info "timing unreliable" or "wait not observed" finding on a row with nothing planted (below).
 
    Everything else must match: the set of findings, their verdicts, rules, severities, fingerprints, locations, fixes, counts, declared values and message templates.
 3. The rows hold in every run (the owner, 20 November 2026). Each report is read with its fixture's `trace.json`: a planted row is one of its `defects` in the planted twin; every row of the clean twin, and every row of the planted twin that is neither a defect nor an expected miss, has nothing planted.
    - **Absolute:** every planted row's finding is present, as an error or a warning, in all five runs, with the same rule, severity and fingerprint. A planted row reading "timing unreliable" in any run fails the gate. No row with nothing planted is an error or a warning in any run.
    - **Tolerated:** an info "timing unreliable" on a row with nothing planted does not make two reports differ, since a one-off stall on a shared runner can put a single start of a decoy past the bar while every verdict stays right. The gate counts them and prints each with its row and run (`UNRELIABLE-INFO`, `UNRELIABLE-COUNT`), and fails if the same row has one in two or more of the five runs (`UNRELIABLE-REPEATED`), or any single run has more than two (`UNRELIABLE-RUN`).
+   - **Tolerated in the same way:** an info "wait not observed" (retry-policy, RTY-03) on a row with nothing planted. It appears when a stall puts 20 ms or more of wall-clock time between two retries a twin sends back to back, so it depends on the clock as "timing unreliable" does. It is counted on its own (`WAIT-INFO`, `WAIT-COUNT`) under the same two limits (`WAIT-REPEATED`, `WAIT-RUN`). An error or a warning is never set aside.
 4. The fit of every planted row judged on a fitted heap slope holds across the runs (the owner, 21 November 2026; `scripts/fit-margin.js`): its median R² at least half way from the judge's bar to 1, and no run under the bar. The R² is read from each run's finding (`erlang.trace.r2`); a run without the finding has no fit.
 
 If the gate does not hold, nothing is tagged; the differing form is reported with each run's measured values.
