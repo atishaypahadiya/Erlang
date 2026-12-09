@@ -1,12 +1,12 @@
 // A small JSON Schema validator, no dependencies. Copied unchanged in its
-// logic from ITTEN (scripts/lib/schema.js at the release tag v0.3.5), so
+// logic from Itten (scripts/lib/schema.js at the release tag v0.3.5), so
 // both specialists read finding/1 and report/1 the same way. Shared code: it
-// imports nothing from KERCKHOFFS and can be lifted out with the rest of core/.
+// imports nothing from Kerckhoffs and can be lifted out with the rest of core/.
 // Supported: type, required, properties, additionalProperties, items,
 // minItems, maxItems, enum, minimum, maximum, exclusiveMinimum, minLength,
 // minProperties, propertyNames, pattern, oneOf, anyOf, uniqueItems, $ref
 // (local #/..., or another schema given to register(), by its $id or a path
-// relative to this one's), and ITTEN's keyword "ascending": true, which
+// relative to this one's), and Itten's keyword "ascending": true, which
 // requires a number array in ascending order with no repeats.
 
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);

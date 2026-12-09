@@ -1,7 +1,7 @@
 // finding/1: the finding format every specialist in the set writes.
 //
 // Pinned to the released contract: core/schema/finding.schema.json is a copy
-// of ITTEN's schema/finding.schema.json at the release tag v0.3.5. When the
+// of Itten's schema/finding.schema.json at the release tag v0.3.5. When the
 // contract changes, copy it again from the new tag (see
 // core/schema/README.md) and rerun the tests.
 //

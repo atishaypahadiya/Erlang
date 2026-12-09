@@ -22,8 +22,7 @@ import * as GUARD from '../lib/load-guard.js';
 import { warmupFor, FALLBACK_WARMUP } from '../lib/scope.js';
 import { scenario } from '../lib/k6-scenario.js';
 import { scenario as k6Scenario } from '../lib/k6-scenario.js';
-import { applyExpected } from './fixture-test.js';
-import { score } from '../core/fixture-score.js';
+import { score, passed as pairPasses } from '../core/fixture-score.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist', 'unit');
@@ -1310,13 +1309,16 @@ console.log('\nShared rules: the timing lock and expected rows');
   ok('timing: unreliable makes a finding info, reliable keeps its severity', TIMING.severityUnder('error', j([1, 2])) === 'info' && TIMING.severityUnder('error', j([100, 101, 102])) === 'error');
   const f = (severity, file) => ({ check: 'x', severity, fingerprint: `${file}|${severity}`, message: '', where: { locations: [{ file, line: 1 }] } });
   const rep = (...findings) => ({ schema: 'report/1', status: 'complete', findings });
-  const spec = { defects: [{ id: 'D', check: 'x', where: { file: 'a.js' } }], decoys: [], expected: [{ id: 'E', check: 'x', where: { file: 'b.js' } }] };
-  const both = applyExpected(spec, { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep(f('info', 'b.js')) });
-  const scored = score(spec, both.reports);
-  ok('expected: an info finding on both twins is set aside, neither catch nor false positive', !both.problems.length && scored.recall === 1 && scored.falsePositives.length === 0 && both.setAside.length === 2, JSON.stringify(both.problems));
-  ok('  control: without expected rows the same reports give a false positive', score(spec, { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep(f('info', 'b.js')) }).falsePositives.length === 2);
-  ok('expected: missing from the clean twin is a problem', applyExpected(spec, { planted: rep(f('info', 'b.js')), clean: rep() }).problems.some((p) => p.includes('not reported on the clean twin')));
-  ok('expected: reported as a warning is a problem', applyExpected(spec, { planted: rep(f('warning', 'b.js')), clean: rep(f('warning', 'b.js')) }).problems.some((p) => p.includes('must be info')));
+  const spec = { defects: [{ id: 'D', check: 'x', where: { file: 'a.js' } }], decoys: [], expected: [{ id: 'E', check: 'x', where: { file: 'b.js' }, severity: 'info' }] };
+  const reports = { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep(f('info', 'b.js')) };
+  const scored = score(spec, reports);
+  ok('expected: an info finding on both twins is set aside, neither catch nor false positive', pairPasses(scored) && scored.recall === 1 && scored.falsePositives.length === 0 && scored.expected === 1 && !scored.expectedMissing.length, JSON.stringify(scored.expectedRows));
+  const without = score({ ...spec, expected: [] }, reports);
+  ok('  control: without expected rows the same reports give a false positive', without.falsePositives.length === 2 && !pairPasses(without), JSON.stringify(without.falsePositives.map((x) => x.twin)));
+  const absent = score(spec, { planted: rep(f('error', 'a.js'), f('info', 'b.js')), clean: rep() });
+  ok('expected: missing from the clean twin fails the pair', !pairPasses(absent) && absent.expectedMissing.includes('E') && absent.falsePositives.length === 0);
+  const loud = score(spec, { planted: rep(f('error', 'a.js'), f('warning', 'b.js')), clean: rep(f('warning', 'b.js')) });
+  ok('expected: reported as a warning is not the expected row: the row is missing and the warnings are false positives', !pairPasses(loud) && loud.expectedMissing.includes('E') && loud.falsePositives.length === 2);
 }
 
 console.log('\nIsolation and scope');
