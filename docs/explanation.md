@@ -1,6 +1,6 @@
 # How Erlang works
 
-This page explains why Erlang 0.2.2 is built the way it is. What each command, check, threshold and field is, is in the [reference](reference/README.md), and the full contract is in [CONTRACT.md](CONTRACT.md).
+This page explains why Erlang 0.3.0 is built the way it is. What each command, check, threshold and field is, is in the [reference](reference/README.md), and the full contract is in [CONTRACT.md](CONTRACT.md).
 
 ## Static on your code, measured on its own
 

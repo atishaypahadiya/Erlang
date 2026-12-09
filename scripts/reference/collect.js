@@ -192,8 +192,8 @@ function exitCodes(ts, read) {
     { code: 1, means: 'At least one finding is an error or a warning, whatever the status.', from: 'lib/erlang.js, exitCode' },
     { code: 2, means: 'The report is refused.', from: 'lib/erlang.js, exitCode' },
     { code: 3, means: 'The report is partial and no finding is an error or a warning.', from: 'lib/erlang.js, exitCode' },
-    { code: 64, means: 'The arguments are not a usage the command accepts.', from: 'lib/erlang.js, main' },
-    { code: Number(crash), means: 'An internal failure: an uncaught exception or rejection, or a module that fails to load.', from: 'lib/crash.js, EXIT_INTERNAL; bin/erlang.js' },
+    { code: 64, means: 'The arguments are not a usage the command accepts, or the --out path cannot be written. Checked before the scan; nothing is written.', from: 'lib/erlang.js, main; lib/inputs.js, outProblem' },
+    { code: Number(crash), means: 'An internal failure: an uncaught exception or rejection, a module that fails to load, or a report that cannot be written once the scan has finished.', from: 'lib/crash.js, EXIT_INTERNAL; bin/erlang.js' },
   ];
 }
 

@@ -13,7 +13,8 @@
 // output shown to the reader; a marked block with no such line is run whole.
 // A marker with no block after it, or with a word it does not know, fails.
 //
-// Usage: node scripts/docs/blocks.js <page> ...   exit 0 when every marked block ends as it says
+// Usage: node scripts/docs/blocks.js <page> ...   exit 0 when every marked block ends as it says;
+//        64 when a page is missing or cannot be read, with one line naming it
 
 import { readFileSync } from 'node:fs';
 import { join, dirname, resolve, relative, isAbsolute } from 'node:path';
@@ -32,7 +33,12 @@ let shown = 0;
 const fail = (at, why) => { failed++; console.log(`FAIL  ${at}: ${why}`); };
 
 for (const page of pages) {
-  const lines = readFileSync(resolve(ROOT, page), 'utf8').split('\n');
+  let source;
+  try { source = readFileSync(resolve(ROOT, page), 'utf8'); } catch (e) {
+    console.error(`blocks: ${page} ${e.code === 'ENOENT' ? 'does not exist' : e.code === 'EISDIR' ? 'is a directory, not a page' : e.code === 'EACCES' ? 'cannot be read (permission denied)' : `cannot be read (${e.code ?? e.message})`}`);
+    process.exit(64);
+  }
+  const lines = source.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const marker = lines[i].match(MARKER);
     const open = lines[i].match(/^ *(`{3,})/);

@@ -8,13 +8,14 @@
 //   erlang --version
 // Exit codes: 0 complete with no failing findings, 1 failing findings (error
 // or warning; info never fails), 2 refused, 3 partial with no failing
-// findings, 64 bad usage, 70 an internal failure.
+// findings, 64 bad usage (an --out path that cannot be written included,
+// checked before the scan), 70 an internal failure.
 //
 // Usage: node scripts/cli-test.js            exit 0 when every case holds
 
 import { spawnSync, execFileSync } from 'node:child_process';
 import { VERSION, commit, uncommitted } from '../lib/erlang.js';
-import { readFileSync, writeFileSync, rmSync, existsSync, mkdirSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, existsSync, mkdirSync, cpSync, chmodSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -134,10 +135,134 @@ for (const [label, args] of [['no arguments', []], ['--out with no file', [clean
   ok(`bad usage (${label}): exit 64 and the usage line, nothing written`, r.status === 64 && /^usage: /.test(r.stderr) && !existsSync(join(OUT, 'x.json')), `exit ${r.status}`);
 }
 {
-  // An internal failure: the report cannot be written, since --out passes
-  // through a file. A crash exits 70, not 1 (failing findings).
-  const r = cli(clean, '--out', join(ROOT, 'package.json', 'x', 'report.json'));
-  ok('an internal failure (the report cannot be written): exit 70, and stderr says internal failure', r.status === 70 && /^erlang: internal failure \(exit 70\): /.test(r.stderr), `exit ${r.status}, ${r.stderr.trim().split('\n')[0]}`);
+  // A config that cannot be read, or is a directory, keeps exit 2 with its
+  // own reason (through 0.2.2 both said "is not valid JSON").
+  const unreadable = twin('clean', 'cli-config-unreadable');
+  writeFileSync(join(unreadable, 'erlang.config.json'), '{}\n');
+  chmodSync(join(unreadable, 'erlang.config.json'), 0o000);
+  const a = cli(unreadable, '--out', join(OUT, 'config-unreadable.json'));
+  chmodSync(join(unreadable, 'erlang.config.json'), 0o644);
+  ok('a config that cannot be read: refused (exit 2), and the reason says permission denied', a.status === 2 && /erlang\.config\.json cannot be read \(permission denied\)/.test(json(join(OUT, 'config-unreadable.json'))?.reason ?? ''), `exit ${a.status}, ${a.stdout.trim()}`);
+  const asDir = twin('clean', 'cli-config-dir');
+  rmSync(join(asDir, 'erlang.config.json'), { force: true });
+  mkdirSync(join(asDir, 'erlang.config.json'));
+  const b = cli(asDir, '--out', join(OUT, 'config-dir.json'));
+  ok('a config that is a directory: refused (exit 2), and the reason says so', b.status === 2 && /erlang\.config\.json is a directory, not a file/.test(json(join(OUT, 'config-dir.json'))?.reason ?? ''), `exit ${b.status}, ${b.stdout.trim()}`);
+  for (const [label, body, says] of [['an array', '[1, 2]\n', /does not match schema\/config\.schema\.json/], ['not JSON', 'exclude: src\n', /is not valid JSON/], ['binary', Buffer.from([0xff, 0xfe, 0x00, 0x81, 0x9f]), /is not valid JSON/], ['empty', '', /is not valid JSON/]]) {
+    const dir = twin('clean', `cli-config-${label.replace(/\W+/g, '-')}`);
+    writeFileSync(join(dir, 'erlang.config.json'), body);
+    const at = join(OUT, `config-${label.replace(/\W+/g, '-')}.json`);
+    const r = cli(dir, '--out', at);
+    ok(`a config that is ${label}: refused (exit 2), with the reason in the report`, r.status === 2 && json(at)?.status === 'refused' && says.test(json(at).reason), `exit ${r.status}, ${r.stdout.trim()}`);
+  }
+}
+{
+  // --out is checked before the scan: a path that cannot be written is bad
+  // usage, one line on stderr naming it, and nothing is written.
+  const oneLine = (r, re) => r.status === 64 && r.stdout === '' && r.stderr.trim().split('\n').length === 1 && re.test(r.stderr);
+  const dirOut = join(OUT, 'out-is-a-directory');
+  mkdirSync(dirOut);
+  const a = cli(planted, '--out', dirOut);
+  ok('--out a directory: exit 64, one line naming it', oneLine(a, /^erlang: --out .*out-is-a-directory is a directory, not a file$/m), `exit ${a.status}, ${a.stderr.trim()}`);
+  const b = cli(planted, '--out', join(ROOT, 'package.json', 'x', 'report.json'));
+  ok('--out under a file: exit 64, one line naming it', oneLine(b, /^erlang: --out .*report\.json is under .*package\.json, which is a file, not a directory$/m), `exit ${b.status}, ${b.stderr.trim()}`);
+  const locked = join(OUT, 'out-locked');
+  mkdirSync(locked);
+  chmodSync(locked, 0o555);
+  const c = cli(planted, '--out', join(locked, 'report.json'));
+  chmodSync(locked, 0o755);
+  ok('--out in a directory that cannot be written: exit 64, one line naming it, nothing written', oneLine(c, /^erlang: --out .*report\.json cannot be written: .*out-locked does not allow it \(permission denied\)$/m) && !existsSync(join(locked, 'report.json')), `exit ${c.status}, ${c.stderr.trim()}`);
+  const fileOut = join(OUT, 'out-read-only.json');
+  writeFileSync(fileOut, '{}\n');
+  chmodSync(fileOut, 0o444);
+  const d = cli(planted, '--out', fileOut);
+  chmodSync(fileOut, 0o644);
+  ok('--out a file that cannot be written: exit 64, one line naming it, the file untouched', oneLine(d, /^erlang: --out .*out-read-only\.json cannot be written \(permission denied\)$/m) && readFileSync(fileOut, 'utf8') === '{}\n', `exit ${d.status}, ${d.stderr.trim()}`);
+  const deep = join(OUT, 'out-new', 'a', 'b', 'report.json');
+  const e = cli(planted, '--out', deep);
+  ok('  control: --out in folders that do not exist yet is fine: they are made', e.status === 1 && json(deep)?.findings.length > 0, `exit ${e.status}`);
+}
+{
+  // A write that fails once the run has finished is an internal failure:
+  // exit 70 and one line, no stack trace. The default report path is not
+  // named on the command line, so a file in its way is found only then.
+  const subject = twin('clean', 'cli-write-fails');
+  const inTheWay = join(ROOT, 'dist', 'reports', 'cli-write-fails');
+  rmSync(inTheWay, { recursive: true, force: true });
+  mkdirSync(dirname(inTheWay), { recursive: true });
+  writeFileSync(inTheWay, 'a file where the report folder goes\n');
+  const r = cli(subject);
+  rmSync(inTheWay, { force: true });
+  ok('a report that cannot be written after the run: exit 70, one line, no stack trace', r.status === 70 && r.stderr.trim().split('\n').length === 1 && /^erlang: internal failure \(exit 70\): the report could not be written to dist\/reports\/cli-write-fails\/report\.json \(E[A-Z]+\)$/.test(r.stderr.trim()), `exit ${r.status}, ${r.stderr.trim()}`);
+}
+
+{
+  // The harness scripts: a file or directory named on the command line that
+  // is missing, unreadable, or the wrong kind is bad usage, exit 64 with one
+  // line on stderr naming it, and no stack trace.
+  const run = (cmd, ...args) => spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8' });
+  const node = (script, ...args) => run(process.execPath, join(ROOT, script), ...args);
+  const oneLine = (r, re) => r.status === 64 && r.stderr.trim().split('\n').length === 1 && re.test(r.stderr.trim());
+  const says = (r) => `exit ${r.status}, ${r.stderr.trim().split('\n').slice(0, 2).join(' / ')}`;
+  const H = join(OUT, 'harness');
+  const reports = (name, body) => { const d = join(H, name, 'L11-cold-start', 'clean'); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'report.json'), body); return join(H, name); };
+  const good = reports('good', '{"schema":"report/1","findings":[]}\n');
+  const aFile = join(H, 'a-file');
+  writeFileSync(aFile, 'x\n');
+  const unreadable = reports('unreadable', '{}\n');
+  chmodSync(join(unreadable, 'L11-cold-start', 'clean', 'report.json'), 0o000);
+  const compare = [
+    ['a directory that does not exist', join(H, 'none'), /^compare-reports: .*harness\/none does not exist$/],
+    ['a file where a directory goes', aFile, /^compare-reports: .*a-file is a file, not a directory$/],
+    ['a report that is not JSON', reports('text', 'not json\n'), /^compare-reports: .*text\/L11-cold-start\/clean\/report\.json is not JSON \(/],
+    ['a report that is binary', reports('binary', Buffer.from([0xff, 0xfe, 0x00, 0x81])), /^compare-reports: .*report\.json is not text \(it is not UTF-8\), so it is not JSON$/],
+    ['a report that is a JSON array', reports('array', '[]\n'), /^compare-reports: .*report\.json holds a JSON array, not an object$/],
+    ['a report that cannot be read', unreadable, /^compare-reports: .*report\.json cannot be read \(permission denied\)$/],
+  ];
+  for (const [label, bad, re] of compare) {
+    const r = node('scripts/compare-reports.js', good, bad);
+    ok(`compare-reports, ${label}: exit 64, one line naming it`, oneLine(r, re), says(r));
+  }
+  chmodSync(join(unreadable, 'L11-cold-start', 'clean', 'report.json'), 0o644);
+  for (const [judge, label, kind, spec] of [['scripts/trace/judge-main.js', 'trace judge', 'trace', 'trace.json'], ['scripts/load/judge-main.js', 'load judge', 'load', 'load.json']]) {
+    const outDir = join(H, `${kind}-out`);
+    mkdirSync(outDir, { recursive: true });
+    const form = (name, body) => { const d = join(H, `${kind}-${name}`); mkdirSync(join(d, kind), { recursive: true }); if (body !== null) writeFileSync(join(d, kind, spec), body); return d; };
+    const locked = form('unreadable', '{}\n');
+    chmodSync(join(locked, kind, spec), 0o000);
+    const asDir = form('spec-dir', null);
+    mkdirSync(join(asDir, kind, spec));
+    const cases = [
+      ['a form directory that does not exist', join(H, 'none'), outDir, new RegExp(`^${label}: .*harness/none does not exist$`)],
+      ['a form directory that is a file', aFile, outDir, new RegExp(`^${label}: .*a-file is a file, not a directory$`)],
+      ['an output directory that does not exist', form('ok', '{}\n'), join(H, 'none'), new RegExp(`^${label}: .*harness/none does not exist$`)],
+      [`a form with no ${spec}`, form('empty', null), outDir, new RegExp(`^${label}: .*${kind}/${spec.replace('.', '\\.')} does not exist$`)],
+      [`a ${spec} that cannot be read`, locked, outDir, new RegExp(`^${label}: .*${spec.replace('.', '\\.')} cannot be read \\(permission denied\\)$`)],
+      [`a ${spec} that is a directory`, asDir, outDir, new RegExp(`^${label}: .*${spec.replace('.', '\\.')} is a directory, not a file$`)],
+      [`a ${spec} that is not JSON`, form('text', 'scales: 1\n'), outDir, new RegExp(`^${label}: .*${spec.replace('.', '\\.')} is not JSON \\(`)],
+      [`a ${spec} that is binary`, form('binary', Buffer.from([0xff, 0xfe, 0x00, 0x81])), outDir, new RegExp(`^${label}: .*${spec.replace('.', '\\.')} is not text \\(it is not UTF-8\\), so it is not JSON$`)],
+      [`a ${spec} that is a JSON array`, form('array', '[]\n'), outDir, new RegExp(`^${label}: .*${spec.replace('.', '\\.')} holds a JSON array, not an object$`)],
+    ];
+    for (const [what, formDir, to, re] of cases) {
+      const r = node(judge, formDir, to);
+      ok(`${label}, ${what}: exit 64, one line naming it`, oneLine(r, re), says(r));
+    }
+    chmodSync(join(locked, kind, spec), 0o644);
+  }
+  const pageDir = join(H, 'page-dir.md');
+  mkdirSync(pageDir);
+  const lockedPage = join(H, 'locked.md');
+  writeFileSync(lockedPage, '# A page\n');
+  chmodSync(lockedPage, 0o000);
+  for (const [label, page, re] of [['a page that does not exist', join(H, 'none.md'), /^blocks: .*none\.md does not exist$/], ['a page that is a directory', pageDir, /^blocks: .*page-dir\.md is a directory, not a page$/], ['a page that cannot be read', lockedPage, /^blocks: .*locked\.md cannot be read \(permission denied\)$/]]) {
+    const r = node('scripts/docs/blocks.js', page);
+    ok(`blocks, ${label}: exit 64, one line naming it`, oneLine(r, re), says(r));
+  }
+  chmodSync(lockedPage, 0o644);
+  for (const [label, dir] of [['a directory that does not exist', join(H, 'none')], ['a file', aFile]]) {
+    const r = run('bash', join(ROOT, 'scripts', 'release-gate.sh'), 'HEAD', '--local', dir);
+    ok(`release-gate --local ${label}: exit 64 and it says the directory is missing, not that the gate does not hold`, oneLine(r, /^release-gate: --local .* is not a directory, so there is no local trace to compare$/) && !/does not hold/.test(r.stdout + r.stderr), says(r));
+  }
 }
 
 console.log(failed ? `\n${failed} CLI case(s) failed` : '\nevery documented invocation behaves');

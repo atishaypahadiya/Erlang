@@ -31,8 +31,8 @@ After cloning, run `scripts/setup.sh` once to enable the commit hooks.
 | 1 | There are failing findings. |
 | 2 | The run was refused: the directory or its config cannot be read. |
 | 3 | The run is partial and has no failing findings. |
-| 64 | The usage was wrong. |
-| 70 | Erlang failed internally, and stderr says what failed. |
+| 64 | The command was given wrongly: a flag, or a file it names, such as an `--out` path that can't be written. Nothing is written. |
+| 70 | Erlang failed outside its checks, and stderr says what failed. |
 | 75 | Harnesses only: Itten's timing lock stayed active, so nothing was judged. `erlang <dir>` never returns it. |
 
 Errors and warnings fail a run. Info never does.
