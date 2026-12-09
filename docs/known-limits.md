@@ -10,5 +10,4 @@ The full lists are in the [release notes](https://github.com/atishaypahadiya/Erl
 - **The two harnesses differ.** The trace and load judges measure different quantities with their own bars, so one can find a defect the other misses. The differences are listed form by form in the changelog.
 - **Corrections to the tagged tree.** The counts in [numbers](numbers.md) replace the tagged changelog's claim that every planted defect is found in every mode. `hashSync` belongs to bcryptjs, where the tagged tree names bcrypt in `fixtures/PLAN.md` and in one decoy's title, corrected in 0.2.1. L05-3 is found by the static checks alone, where the note in `fixtures/L05-memory-growth/trace/trace.json` credits the load soak. Every verdict is independent of these texts.
 - **Matched by title.** Two mappings in the coverage counts, L03-p3 and L04-1 to L04-3, were matched to their trace rows by title rather than by fingerprint.
-- **The name in capitals.** Some printed messages still write the name in capitals, as the output in the README shows.
 - **Owner's services only.** The load harness accepts one kind of target: a twin it started on 127.0.0.1.

@@ -47,7 +47,6 @@ Errors and warnings fail a run. Info never does.
 **Someone who maintains a Node.js service** written with Express, Fastify, `node:http` or Next.js, on PostgreSQL through `pg` or Prisma.
 
 - Today: `erlang <dir>` reads the source and reports what its static checks find, with a suggested fix for every finding and an exit code a pipeline can act on. It runs nothing and sends no request. The verdicts on your code are static only, and their accuracy outside Erlang's own fixtures has not been measured.
-- Next: printed messages will write the name as "Erlang" where some still write it in capitals. This is not built.
 
 **Someone who wires a checker into a pipeline or another tool.**
 
