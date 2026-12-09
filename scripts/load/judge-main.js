@@ -33,6 +33,7 @@ import { ruleC, REASON, COUNT_METRICS } from '../../lib/timing.js';
 import { decoyMargin, plantedMargin } from '../../lib/margin.js';
 import { linkStatic, fmt } from '../../lib/trace-judge.js';
 import { exitOnCrash } from '../../lib/crash.js';
+import { badInput, directoryProblem, readJsonObject } from '../../lib/inputs.js';
 import { text, measured as M, declared as D, plain as plainText, asText, measuredPaths } from '../../lib/values.js';
 
 exitOnCrash('load judge');
@@ -44,7 +45,8 @@ if (!formDir || !outDir) {
   console.error('usage: node scripts/load/judge.js <form dir> <out dir>');
   process.exit(64);
 }
-const spec = JSON.parse(readFileSync(join(formDir, 'load', 'load.json'), 'utf8'));
+for (const d of [formDir, outDir]) { const problem = directoryProblem(d); if (problem) badInput('load judge', problem); }
+const spec = readJsonObject('load judge', join(formDir, 'load', 'load.json'));
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const pct = (x) => `${Math.round(100 * x)}%`;
 

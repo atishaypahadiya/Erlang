@@ -1,6 +1,6 @@
 # Erlang run contract
 
-What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.2.2: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
+What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.3.0: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
 
 ## Invocation
 
@@ -11,7 +11,7 @@ node bin/erlang.js --version
 
 - `<dir>` is the root of the code to check, absolute or relative to the working directory. `--out <file>` may come before or after it.
 - `--version` (or `-v`), alone, prints one line and exits 0:
-  `erlang 0.2.2 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
+  `erlang 0.3.0 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
   When tracked files, staged or not, differ from that commit, the line ends with a space and `(uncommitted changes)`.
   The SHA is the commit Erlang runs from, read from its `.git`. It is `unknown` outside a git checkout. Uncommitted changes are found with `git diff --quiet HEAD`. Untracked files do not count. When git cannot answer, no suffix is printed.
 - Requirements: Node.js 22 or later, and `npm install` once in the Erlang directory, which installs its one dependency, TypeScript 6.0.3.
@@ -94,13 +94,17 @@ Erlang never applies a fix. Applying one is the caller's step. Every auto fix in
 | 1 | Failing findings (an error or a warning), whether or not the report is also partial |
 | 2 | Refused: `<dir>` is not a readable directory, or its config cannot be read |
 | 3 | Partial with no failing findings: a file could not be read, so the silence vouches for nothing |
-| 64 | Bad usage (`EX_USAGE`) |
-| 70 | Internal failure (`EX_SOFTWARE`): a crash, not a refusal and not bad input, including a module that fails to load (`bin/erlang.js` imports nothing statically and loads the command inside a guard). Stderr says `internal failure` and gives the error; no report is promised. Before 0.1.0 a crash exited 1, Node's default, which read as failing findings. An error inside one check is not a crash: that check stops and the report is partial (3). |
+| 64 | the command was given wrongly: an unknown flag, a bad flag value, or a file named on the command line that is missing, unreadable or the wrong kind, including an --out path that can't be written. This is checked before any work starts, and nothing is written. |
+| 70 | a failure outside the checks, including a report that can't be written once the run has finished. |
 | 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`). `erlang scan` measures no time and never returns it; the trace and load harnesses do, when Itten's timing lock keeps them from measuring (below). |
 
 These codes, and the rule that error and warning fail a run while info never does, are shared with Itten and Kerckhoffs.
 
+A file that belongs to the scanned project (config, brief, advisory file) refuses the run or makes it partial, and the report records why.
+
 A refused or partial report is still written. An error inside one check stops only that check, and the report is partial and names it.
+
+On 64, stderr carries one line that names the flag or the file and what is wrong with it. On 70, stderr says `internal failure` and gives the error; no report is promised. A module that fails to load is a 70 too (`bin/erlang.js` imports nothing statically and loads the command inside a guard). Before 0.3.0 an `--out` path that could not be written was found only after the scan and exited 70.
 
 ## Network
 
@@ -116,7 +120,7 @@ None. `erlang` opens no socket, sends no request and generates no load. It start
 
 No finding of `erlang` rests on a timing. Where the trace and load harnesses judge time, one of two rules applies. A relative verdict (two conditions measured together) is judged under the relative timing rule below. An absolute wait is judged under the rule for absolute waits below. A relative finding that cannot be judged is `info`, with the reason `timing unreliable` and the environment recorded, and it never fails a run. No verdict is gated on the shared timing lock's load-average condition any more (`lib/timing.js` `judge` remains for the other tools' use).
 
-**Absolute waits** (the owner, 20 November 2026; L06's fixed wait between retries, RTY-03). A wait the code declares is judged on the value it declares, not on a clock: the twin's timers (`setTimeout`, global or from `node:timers/promises`) are recorded as the code set them, and for each gap between two attempts, the longest timer set after the one attempt that fired by the next is that gap's wait (a request deadline outlasts the gap; a jittered wait can be any length). Every wait of every run, warm-up included, declared alike, three waits or more, is a fixed wait with no jitter. No load average, spread or sample count gates it, since nothing measured enters the verdict. The harness records the global `setTimeout`, `node:timers`' `setTimeout`, and `node:timers/promises`' `setTimeout` and `scheduler.wait`. A gap of 20 ms or more between attempts with no recorded timer in it is reported as `info`, "wait not observed", never as a clean result. This replaces judging the measured gaps under the timing lock, which a busy machine made `timing unreliable` though six gaps lay within 0.3% (1,000.6 to 1,003.4 ms).
+**Absolute waits** (the owner, 20 November 2026; L06's fixed wait between retries, RTY-03). A wait the code declares is judged on the value it declares, not on a clock: the twin's timers (`setTimeout`, global or from `node:timers/promises`) are recorded as the code set them, and for each gap between two attempts, the longest timer set after the one attempt that fired by the next is that gap's wait (a request deadline outlasts the gap; a jittered wait can be any length). Whether a timer fired by the next attempt is read from the stamp the harness takes as the timer fires, not from its set time plus its delay: Node can fire a timer over 1 ms before that sum, and through 0.2.2 such a wait, though declared, read as "wait not observed". Every wait of every run, warm-up included, declared alike, three waits or more, is a fixed wait with no jitter. No load average, spread or sample count gates it, since nothing measured enters the verdict. The harness records the global `setTimeout`, `node:timers`' `setTimeout`, and `node:timers/promises`' `setTimeout` and `scheduler.wait`. A gap of 20 ms or more between attempts with no recorded timer in it is reported as `info`, "wait not observed", never as a clean result. This replaces judging the measured gaps under the timing lock, which a busy machine made `timing unreliable` though six gaps lay within 0.3% (1,000.6 to 1,003.4 ms).
 
 **The relative timing rule** (`lib/timing.js` `ruleC`; the owner, 19 November 2026, docs/decisions.md Q8). A timed verdict that compares two conditions measured together (the two twins of one pair in a load form; two requests of one run or start in a trace form: L09's blocked stretch against the request's own time, L11's first request against the cheapest route's in the same process) needs at least 5 repeats. It holds when every repeat clears the threshold on its own, there is no finding when none does, and a mix is `info`, `timing unreliable`, which never fails; a planted defect judged that way makes the form `UNRELIABLE` (exit 3), never a pass. Pairs alternate twin order (planted first, then clean first), so a slowdown tied to run order cannot favour one twin. Spread and load average are recorded but gate nothing for relative verdicts. It applies to L09, L11 and L12, in their load and trace forms.
 
@@ -134,13 +138,12 @@ A commit is tagged `v*` only when the release gate holds for it (`scripts/releas
    - `message`, when the finding carries its template, which is compared instead; without one, the message is compared with its numbers masked, as finding/1 reads `"message"`.
    - the report's `started` and `environment`.
    - the report's own measured run-level paths, which it lists in `erlang.measured` (the trace's warm-up times, `erlang.trace.warmup.runs[].ms`), as a finding lists its own; any run-level field not listed there is compared.
-   - an info "timing unreliable" or "wait not observed" finding on a row with nothing planted (below).
+   - an info "timing unreliable" finding on a row with nothing planted (below).
 
    Everything else must match: the set of findings, their verdicts, rules, severities, fingerprints, locations, fixes, counts, declared values and message templates.
 3. The rows hold in every run (the owner, 20 November 2026). Each report is read with its fixture's `trace.json`: a planted row is one of its `defects` in the planted twin; every row of the clean twin, and every row of the planted twin that is neither a defect nor an expected miss, has nothing planted.
    - **Absolute:** every planted row's finding is present, as an error or a warning, in all five runs, with the same rule, severity and fingerprint. A planted row reading "timing unreliable" in any run fails the gate. No row with nothing planted is an error or a warning in any run.
    - **Tolerated:** an info "timing unreliable" on a row with nothing planted does not make two reports differ, since a one-off stall on a shared runner can put a single start of a decoy past the bar while every verdict stays right. The gate counts them and prints each with its row and run (`UNRELIABLE-INFO`, `UNRELIABLE-COUNT`), and fails if the same row has one in two or more of the five runs (`UNRELIABLE-REPEATED`), or any single run has more than two (`UNRELIABLE-RUN`).
-   - **Tolerated in the same way:** an info "wait not observed" (retry-policy, RTY-03) on a row with nothing planted. It appears when a stall puts 20 ms or more of wall-clock time between two retries a twin sends back to back, so it depends on the clock as "timing unreliable" does. It is counted on its own (`WAIT-INFO`, `WAIT-COUNT`) under the same two limits (`WAIT-REPEATED`, `WAIT-RUN`). An error or a warning is never set aside.
 4. The fit of every planted row judged on a fitted heap slope holds across the runs (the owner, 21 November 2026; `scripts/fit-margin.js`): its median R² at least half way from the judge's bar to 1, and no run under the bar. The R² is read from each run's finding (`erlang.trace.r2`); a run without the finding has no fit.
 
 If the gate does not hold, nothing is tagged; the differing form is reported with each run's measured values.
@@ -262,7 +265,7 @@ Trace findings are finding/1:
 | 1 | A form was not as expected, or its run was refused (a step over its caps) |
 | 3 | Nothing failed, but in a timed form (trace: L09, L11; every load form) a planted defect was reported only as `timing unreliable`, so the form is not confirmed (`UNRELIABLE`, never `PASS`) |
 | 2 | Cannot run: Docker is not running, PostgreSQL did not start, or the port is bound beyond 127.0.0.1 |
-| 64 | Bad usage |
+| 64 | Bad usage, as for `erlang`: a form, a form directory or a reports directory named on the command line that is missing or the wrong kind, with one line on stderr naming it |
 | 70 | Internal failure (`EX_SOFTWARE`): the harness, a judge (whose entry, like the CLI's, catches a module that fails to load), or a step outside them crashed (a fixture that answers wrongly, a container that does not start, a `raw.json` that cannot be read). Takes precedence over 1 and 3, since the run is incomplete. |
 | 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`): Itten's timing lock stayed active past the wait, read at start and immediately before each twin, waited on, rereading about once a second, for `ERLANG_LOCK_WAIT_S` seconds (600 by default), and named in the message (`research/itten-lock.md`). A running Lima VM (`limactl list`, reread at most every 5 s) counts as an active lock, waited on and logged the same way, with the VM's name (the owner, 20 November 2026); where limactl is absent, as in CI, there is none. |
 

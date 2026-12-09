@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0
+
+`erlang <dir>` reports the same findings as 0.2.2, with the same fingerprints and severities. Two things change around it: the trace no longer misses a retry wait that was there, and a bad file named on a command line exits 64 with one line.
+
+- **Fixed: "wait not observed" on a wait that was there.** The trace harness now stamps each timer as it fires and matches a retry's wait on that stamp. Through 0.2.2 it matched on the timer's set time plus its delay, and missed a declared wait by under 0.1 ms when Node fired the timer over 1 ms before that sum. That was the cause of the four infos on L06 on 9 December 2026, which 0.2.2 put down to a stall on the runner. Under the new rule the L06 trace showed the info in 0 of 20 parallel CI runs, with the planted rows found in all 20 (run 48282040509).
+- **Changed: `--out` is checked first.** A path that is a directory, sits under a file, or cannot be written is refused before the scan, and nothing is written.
+- **Changed: config reasons.** An `erlang.config.json` that cannot be read, or is a directory, now says so. Both used to say "is not valid JSON". The run is still refused with exit 2.
+- **Changed: harness inputs.** `scripts/compare-reports.js`, both `judge-main.js` scripts and `scripts/docs/blocks.js` name a missing, unreadable or wrong-kind input in one line. `scripts/release-gate.sh --local` says its directory is missing where it used to report that the gate does not hold.
+- **Baseline-affecting.** No fingerprint, rule or severity moves. An info "wait not observed" that the trace harness raised on a wait the code did declare goes away. A gap of 20 ms or more with no timer in it is still reported.
+- **Exit codes.** These move from 70 to 64, each with one line on stderr in place of a stack trace:
+  - `erlang <dir> --out <path>` where the path is a directory, is under a file, or is in a directory that cannot be written.
+  - `scripts/compare-reports.js` given a report that is not a JSON object.
+  - `scripts/trace/judge-main.js` and `scripts/load/judge-main.js` given a form directory that is missing, or a `trace.json` or `load.json` that is missing, unreadable or not a JSON object.
+
+  Two move from 1 to 64: `scripts/docs/blocks.js` given a page it cannot read, and `scripts/release-gate.sh --local` given a missing directory. A report that cannot be written once the scan has finished stays 70, now with one line and no stack trace. A bad `erlang.config.json` stays 2.
+- **Contract changes.** The release gate goes back to requiring an info "wait not observed" to match exactly across the runs; the set-aside 0.2.2 added is removed. The 64 and 70 rows of `docs/CONTRACT.md` are reworded to the text Itten and Kerckhoffs share, and a sentence says a file that belongs to the scanned project refuses the run or makes it partial. The trace's `raw.json` gains a `fired` time on each timer. No field of a report is added, removed or renamed. `core/` stays at Kerckhoffs 0.4.1.
+
 ## 0.2.2
 
 `erlang <dir>` reports the same findings as 0.2.1, with the same fingerprints, severities and exit codes. What it prints now writes the names as Erlang and Itten.

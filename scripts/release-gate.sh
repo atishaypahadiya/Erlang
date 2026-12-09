@@ -12,9 +12,7 @@
 #      nothing planted is an error or a warning in any run. An info "timing
 #      unreliable" on a row with nothing planted is not a difference: it is
 #      counted and printed with its row and run, and the gate fails if one row
-#      has one in two or more runs, or one run has more than two. An info
-#      "wait not observed" on such a row is treated the same way, and counted
-#      on its own; and
+#      has one in two or more runs, or one run has more than two; and
 #   4. the fit of every planted row judged on a fitted slope holds across
 #      the runs (scripts/fit-margin.js): median R² at least half way from the
 #      judge's bar to 1, no run under the bar.
@@ -40,6 +38,10 @@ while [ $# -gt 0 ]; do
     *) echo "usage: scripts/release-gate.sh <commit> [--local <dir>] [--exclude-run <id>]" >&2; exit 64 ;;
   esac
 done
+if [ -n "$local_dir" ] && [ ! -d "$local_dir" ]; then
+  echo "release-gate: --local $local_dir is not a directory, so there is no local trace to compare" >&2
+  exit 64
+fi
 sha="$(git rev-parse "$sha^{commit}")"
 out="dist/release-gate/${sha:0:12}"
 rm -rf "$out"

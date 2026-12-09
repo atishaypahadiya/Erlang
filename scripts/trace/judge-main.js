@@ -30,6 +30,7 @@ import { ruleC, environment, REASON, waitVerdict, TIMED_TRACE_JUDGES } from '../
 const median_ = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 import { growth, rowsGrowth, repeated, linkStatic, normalizeSql, routePattern, fmt, COMPRESS_MIN, UNREAD, ROWS, SLOPE, slopeOf, MIN_POINTS } from '../../lib/trace-judge.js';
 import { exitOnCrash } from '../../lib/crash.js';
+import { badInput, directoryProblem, readJsonObject } from '../../lib/inputs.js';
 import { text, measured as M, declared as D, plain as plainText, asText, measuredPaths } from '../../lib/values.js';
 
 exitOnCrash('trace judge');
@@ -41,7 +42,8 @@ if (!formDir || !outDir) {
   console.error('usage: node scripts/trace/judge.js <form dir> <out dir>');
   process.exit(64);
 }
-const spec = JSON.parse(readFileSync(join(formDir, 'trace', 'trace.json'), 'utf8'));
+for (const d of [formDir, outDir]) { const problem = directoryProblem(d); if (problem) badInput('trace judge', problem); }
+const spec = readJsonObject('trace judge', join(formDir, 'trace', 'trace.json'));
 const [LO, HI] = [spec.scales[0], spec.scales.at(-1)];
 const TEXT = /json|text|javascript|xml/;
 const NO_WAIT_MS = 20;

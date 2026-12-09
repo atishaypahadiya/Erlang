@@ -10,5 +10,5 @@ These are the codes of `erlang <dir>`. A finding fails a run when its severity i
 | 1 | At least one finding is an error or a warning, whatever the status. | lib/erlang.js, exitCode |
 | 2 | The report is refused. | lib/erlang.js, exitCode |
 | 3 | The report is partial and no finding is an error or a warning. | lib/erlang.js, exitCode |
-| 64 | The arguments are not a usage the command accepts. | lib/erlang.js, main |
-| 70 | An internal failure: an uncaught exception or rejection, or a module that fails to load. | lib/crash.js, EXIT_INTERNAL; bin/erlang.js |
+| 64 | The arguments are not a usage the command accepts, or the --out path cannot be written. Checked before the scan; nothing is written. | lib/erlang.js, main; lib/inputs.js, outProblem |
+| 70 | An internal failure: an uncaught exception or rejection, a module that fails to load, or a report that cannot be written once the scan has finished. | lib/crash.js, EXIT_INTERNAL; bin/erlang.js |
