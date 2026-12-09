@@ -346,7 +346,7 @@ async function once(app, r, path, body) {
   const plans = spec.plans ? fromLog.plans : null;
   const base0 = stub.hits[0]?.at ?? 0;
   const hits = stub.hits.map((h) => ({ ...h, at: Number((h.at - base0).toFixed(3)) }));
-  const timers = timed ? ((await app.probe('timers')).timers ?? []).map((t) => ({ ms: t.ms, at: Number((t.at - base0).toFixed(3)) })) : null;
+  const timers = timed ? ((await app.probe('timers')).timers ?? []).map((t) => ({ ms: t.ms, at: Number((t.at - base0).toFixed(3)), ...(Number.isFinite(t.fired) ? { fired: Number((t.fired - base0).toFixed(3)) } : {}) })) : null;
   const extra = {
     ...(r.upstream || hits.length ? { upstream: hits } : {}),
     ...(timers ? { timers } : {}),

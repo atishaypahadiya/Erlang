@@ -455,23 +455,38 @@ console.log('\nAbsolute waits: the delay the code declares, not a clock');
   // request deadline set with each attempt; a fixed 1,000 ms wait declared.
   const at = [0, 1003.4, 2005.1];
   const deadlines = at.map((a) => ({ ms: 2000, at: a + 0.2 }));
-  const fixed = declaredWaits(at, [...deadlines, { ms: 1000, at: 2.1 }, { ms: 1000, at: 1004.9 }]);
+  // A wait that ran: stamped as fired when its delay was up.
+  const wait = (ms, set, firedAt = set + ms) => ({ ms, at: set, fired: firedAt });
+  const fixed = declaredWaits(at, [...deadlines, wait(1000, 2.1), wait(1000, 1004.9)]);
   ok('a fixed wait is read as declared, 1,000 ms each gap, whatever the clock measured', JSON.stringify(fixed) === '[1000,1000]', JSON.stringify(fixed));
-  const jitter = declaredWaits(at, [...deadlines, { ms: 1.13, at: 0.9 }, { ms: 0, at: 500 }, { ms: 731.2, at: 1004.9 }]);
+  const jitter = declaredWaits(at, [...deadlines, wait(1.13, 0.9), wait(0, 500), wait(731.2, 1004.9)]);
   ok('  a jittered wait, a draw of 1.13 ms included, is read as drawn; a 0 ms timer is not a wait', JSON.stringify(jitter) === '[1.13,731.2]', JSON.stringify(jitter));
   ok('  a gap with no timer that fired in it is null (not judged: info)', JSON.stringify(declaredWaits(at, deadlines)) === '[null,null]');
   ok('  no timers recorded at all is null', declaredWaits(at, undefined) === null);
+  // The four waits that read "wait not observed" on 9 December 2026: each
+  // fired just over 1 ms before its set time plus its delay, as Node's
+  // millisecond timer clock allows, so the sum fell after the next attempt.
+  for (const [next, set, ms] of [[363.17 - 101.10, 0.49, 262.66], [48.24 - 0.12, 0.42, 48.74], [34.846, 0.971, 34.882], [56.25 - 0.17, 0.42, 56.71]]) {
+    const got = declaredWaits([0, next], [{ ms: 2000, at: 0.2 }, wait(ms, set, next - 0.3)]);
+    ok(`  a ${ms} ms wait that fired before the next attempt at ${next.toFixed(2)} ms is that gap's wait, though set time plus delay is ${(set + ms - next).toFixed(2)} ms after it`, set + ms > next + 1 && JSON.stringify(got) === `[${ms}]`, JSON.stringify(got));
+  }
+  ok('  control: a timer that had not fired by the next attempt is not the gap\'s wait', JSON.stringify(declaredWaits([0, 50], [{ ms: 49, at: 0.5 }, wait(49, 0.6, 50.4)])) === '[null]');
 }
 
 {
   const { waitVerdict } = TIMING;
   const run = (attempts, timers) => ({ attempts, timers });
   const deadline = (a) => ({ ms: 2000, at: a + 0.2 });
-  const fixed = waitVerdict([run([0, 1001, 2002], [deadline(0), { ms: 1000, at: 0.5 }, deadline(1001), { ms: 1000, at: 1001.5 }]), run([0, 1003], [{ ms: 1000, at: 1 }])], 20);
+  const wait = (ms, set, firedAt = set + ms) => ({ ms, at: set, fired: firedAt });
+  const fixed = waitVerdict([run([0, 1001, 2002], [deadline(0), wait(1000, 0.5), deadline(1001), wait(1000, 1001.5)]), run([0, 1003], [wait(1000, 1)])], 20);
   ok('waits: three declared 1,000 ms waits across runs are fixed', fixed.kind === 'fixed' && fixed.waits.join() === '1000,1000,1000', JSON.stringify(fixed));
-  const spaced = waitVerdict([run([0, 1001, 2002], [deadline(0), { ms: 1000, at: 0.5 }, deadline(1001)])], 20);
+  const spaced = waitVerdict([run([0, 1001, 2002], [deadline(0), wait(1000, 0.5), deadline(1001)])], 20);
   ok('  attempts 1 s apart with no timer seen in one gap: unobserved (info), not clean', spaced.kind === 'unobserved' && spaced.unseen.length === 1 && Math.round(spaced.unseen[0].gap) === 1001, JSON.stringify(spaced));
-  const jit = waitVerdict([run([0, 120, 600], [{ ms: 118.2, at: 0.5 }, { ms: 477.9, at: 121 }])], 20);
+  const jit = waitVerdict([run([0, 120, 600], [wait(118.2, 0.5), wait(477.9, 121)])], 20);
+  const early = waitVerdict([run([0, 262.07, 700], [deadline(0), wait(262.66, 0.49, 261.8), deadline(262.07), wait(436, 263, 699.2)])], 20);
+  ok('  a jittered wait that fired over 1 ms early is still seen: varied, no "wait not observed"', early.kind === 'varied' && early.waits.join() === '262.66,436', JSON.stringify(early));
+  const atOnce = waitVerdict([run([0, 1.2, 2.1, 3.3], [deadline(0), deadline(1.2), deadline(2.1), deadline(3.3)])], 20);
+  ok('  a twin that retries at once sets no wait: every gap under 20 ms, nothing unobserved', atOnce.kind === 'varied' && atOnce.gaps.every((g) => g.gap < 20 && g.wait === null), JSON.stringify(atOnce));
   ok('  jittered waits are varied (nothing reported)', jit.kind === 'varied');
   let threw = false; try { waitVerdict([run([0, 1000], undefined)], 20); } catch { threw = true; }
   ok('  a run with no timers recorded is a harness fault (throws), not a verdict', threw);
@@ -488,12 +503,18 @@ console.log('\nAbsolute waits: the delay the code declares, not a clock');
     await tp.scheduler.wait(32);
     await new Promise((ok) => cb(ok, 33));
     await new Promise((ok) => setTimeout(ok, 34));
-    console.log(JSON.stringify(T.take().map((t) => [t.ms, t.via])));`;
+    const never = setTimeout(() => {}, 60000); clearTimeout(never);
+    const after = T.nowMs();
+    console.log(JSON.stringify(T.take().map((t) => [t.ms, t.via, t.at, t.fired ?? null, after])));`;
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
   const got = r.status === 0 ? JSON.parse(r.stdout) : null;
   const has = (ms, via) => got?.some(([m, v]) => m === ms && v === via);
   ok('timers: node:timers/promises setTimeout and scheduler.wait, node:timers setTimeout and the global setTimeout are each recorded with their declared delay',
     has(31, 'timers/promises setTimeout') && has(32, 'scheduler.wait') && has(33, 'setTimeout') && has(34, 'setTimeout'), r.stdout.trim() || r.stderr.trim());
+  const ran = (got ?? []).filter(([ms]) => ms < 60000);
+  ok('  each timer that ran is stamped when it fired: after it was set, and before the code waiting on it went on',
+    ran.length === 4 && ran.every(([, , set, fired, after]) => Number.isFinite(fired) && fired >= set && fired <= after) && ran.every(([, , , fired], k) => k === 0 || fired >= ran[k - 1][3]), r.stdout.trim());
+  ok('  a timer that never fired (cleared) carries no firing stamp', (got ?? []).some(([ms, , , fired]) => ms === 60000 && fired === null), r.stdout.trim());
 }
 
 console.log('\nMeasured and declared values; the release gate\'s comparison');
