@@ -66,7 +66,7 @@ Three verifiers for your web app. [Itten](https://github.com/atishaypahadiya/Itt
 - [Numbers](docs/numbers.md): fixture counts and coverage, each checked in CI.
 - [Known limits](docs/known-limits.md): the scope of each claim.
 - [Layout](docs/layout.md): where everything lives in the repository.
-- [Contract](docs/CONTRACT.md), [changelog](CHANGELOG.md) and [release v0.2.2](https://github.com/atishaypahadiya/Erlang/releases/tag/v0.2.2).
+- [Contract](docs/CONTRACT.md), [changelog](CHANGELOG.md) and [release v0.3.0](https://github.com/atishaypahadiya/Erlang/releases/tag/v0.3.0).
 
 ## Licence
 

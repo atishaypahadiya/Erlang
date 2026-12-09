@@ -94,7 +94,7 @@ Erlang never applies a fix. Applying one is the caller's step. Every auto fix in
 | 1 | Failing findings (an error or a warning), whether or not the report is also partial |
 | 2 | Refused: `<dir>` is not a readable directory, or its config cannot be read |
 | 3 | Partial with no failing findings: a file could not be read, so the silence vouches for nothing |
-| 64 | the command was given wrongly: an unknown flag, a bad flag value, or a file named on the command line that is missing, unreadable or the wrong kind, including an --out path that can't be written. This is checked before any work starts, and nothing is written. |
+| 64 | the command was given wrongly: an unknown flag, a bad flag value, or a file named on the command line, other than the directory to scan, that is missing, unreadable or the wrong kind, including an --out path that can't be written. This is checked before any work starts, and nothing is written. |
 | 70 | a failure outside the checks, including a report that can't be written once the run has finished. |
 | 75 | Temporarily blocked, nothing judged, retry later (`EX_TEMPFAIL`). `erlang scan` measures no time and never returns it; the trace and load harnesses do, when Itten's timing lock keeps them from measuring (below). |
 
