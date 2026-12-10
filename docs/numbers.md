@@ -51,6 +51,8 @@ Source: CI run 48575886790 on 10 December 2026, which ran the L09 load form thre
 | Signup, planted twin | 340 ms | 349 ms | 412 ms | 50 ms, and 100 ms on the median |
 | Signup, clean twin | 5 ms | 9 ms | 13 ms | at most 25 ms on the median |
 
+Signup's bar stays 50 ms because the planted margin is twice the bar, 100 ms, and the fastest runner's planted stretch across these runs, 242 ms, clears it 2.4 times. Held to one CPU, the clean twin's signup stretch reached 91 ms, which does not count against the bar: the quota pauses the process in 100 ms slices, and with no quota the clean twin peaks at 13 ms.
+
 The clean twin failed no request in any of the 30 repeats, and its three exports in a step each took the same time. Through 0.3.0 the export step was judged on the share of avatar requests answered late, at 2 exports a second, which asked the clean twin for more than it could finish.
 
 Through 0.2.0 the same row read 114.43 and 121.96 ms on the Mac, under the sizing rule. The verdict was right in every run. The other thin margins are listed in `CHANGELOG.md` under the release's known limits, and in [known limits](known-limits.md).
