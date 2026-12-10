@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: k6's output on a failure.** The load harness now waits for k6's stderr to close before it reports "k6 exited", so the message keeps the end of k6's output. It read on the process's exit, when the last lines could still be arriving.
+
 ## 0.3.0
 
 `erlang <dir>` reports the same findings as 0.2.2, with the same fingerprints and severities. Two things change around it: the trace no longer misses a retry wait that was there, and a bad file named on a command line exits 64 with one line.

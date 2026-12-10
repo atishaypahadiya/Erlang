@@ -517,6 +517,35 @@ console.log('\nAbsolute waits: the delay the code declares, not a clock');
   ok('  a timer that never fired (cleared) carries no firing stamp', (got ?? []).some(([ms, , , fired]) => ms === 60000 && fired === null), r.stdout.trim());
 }
 
+console.log('\nA child process\'s output is read once its pipes have closed');
+{
+  // The child exits at once and leaves a process of its own holding the same
+  // stderr, which writes only once a flag file exists; the flag is made when
+  // the child's 'exit' fires. So the last line always comes after 'exit' and
+  // before 'close', whatever the machine is doing: no sleep decides it.
+  const { spawn } = await import('node:child_process');
+  const { closed } = await import('../lib/child.js');
+  const dir = join(OUT, 'child');
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const run = async (name, done) => {
+    const flag = join(dir, name);
+    const late = `const fs = require('node:fs'); const t = setInterval(() => { if (fs.existsSync(${JSON.stringify(flag)})) { clearInterval(t); process.stderr.write('the last line\\n'); } }, 10);`;
+    const parent = `process.stderr.write('the first line\\n'); require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(late)}], { stdio: ['ignore', 'ignore', 'inherit'] }).unref();`;
+    const child = spawn(process.execPath, ['-e', parent], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('exit', () => writeFileSync(flag, ''));
+    const code = await done(child);
+    return { code, stderr };
+  };
+  const got = await run('close', closed);
+  ok('closed(): the exit code, and output written after the process exited is all there', got.code === 0 && got.stderr === 'the first line\nthe last line\n', JSON.stringify(got));
+  const early = await run('exit', (child) => new Promise((done) => child.on('exit', done)));
+  ok('  control: read on \'exit\', as the load harness did through 0.3.0, the last line is missing', early.code === 0 && !early.stderr.includes('the last line'), JSON.stringify(early));
+  writeFileSync(join(dir, 'exit'), '');
+}
+
 console.log('\nMeasured and declared values; the release gate\'s comparison');
 {
   const { text, measured: m, declared: d } = await import('../lib/values.js');

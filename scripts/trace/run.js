@@ -50,6 +50,7 @@ import { waitForNoLock, active, describe as describeLock, EXIT_LOCKED } from '..
 import { CAPS, profile, checkRun, checkStep, Refused } from '../../lib/load-guard.js';
 import { scenario } from '../../lib/k6-scenario.js';
 import { exitOnCrash } from '../../lib/crash.js';
+import { closed } from '../../lib/child.js';
 
 exitOnCrash('trace');
 
@@ -832,7 +833,9 @@ async function runK6(k6, app, step, base, caps) {
   const child = spawn(k6, ['run', '--no-usage-report', '--quiet', '--no-color', script], { stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME, K6_NO_USAGE_REPORT: 'true' } });
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d; });
-  const exited = new Promise((ok) => child.on('exit', (code) => ok(code)));
+  // 'close', not 'exit': k6's stderr can still be arriving when it exits, and
+  // the end of it is what says why a step failed (lib/child.js).
+  const exited = closed(child);
   let interrupted = false;
   const samples = [];
   const t0 = Date.now();
