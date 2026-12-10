@@ -39,4 +39,18 @@ Source: a local trace on the Mac on 8 December 2026 under macOS 27.3, and CI run
 | --- | --- | --- | --- | --- |
 | L09 trace, planted signup stretch (`POST /signup`, `crypto.pbkdf2Sync`), median | <!--n:signup-mac-->154.93<!--/n--> ms, 1.55 times the margin | <!--n:signup-ci-->217.58<!--/n--> ms, 2.18 times the margin | 100 ms, twice the bar of 50 ms | 1.3 times the margin |
 
+## The export stretch
+
+Source: CI run 48575886790 on 10 December 2026, which ran the L09 load form three times as it stands and three times with the twin held to one CPU, five repeats each. CI does not check the copies of these figures on this page, because run data is not in the tree.
+
+| L09 load, the event loop's longest stretch, 15 repeats | Lowest | Median | Highest | Bar |
+| --- | --- | --- | --- | --- |
+| Export, planted twin | 660 ms | 667 ms | 981 ms | 200 ms, and 400 ms on the median |
+| Export, clean twin | 3 ms | 21 ms | 49 ms | at most 100 ms |
+| Export, clean twin held to one CPU | 13 ms | 29 ms | 46 ms | at most 100 ms |
+| Signup, planted twin | 340 ms | 349 ms | 412 ms | 50 ms, and 100 ms on the median |
+| Signup, clean twin | 5 ms | 9 ms | 13 ms | at most 25 ms on the median |
+
+The clean twin failed no request in any of the 30 repeats, and its three exports in a step each took the same time. Through 0.3.0 the export step was judged on the share of avatar requests answered late, at 2 exports a second, which asked the clean twin for more than it could finish.
+
 Through 0.2.0 the same row read 114.43 and 121.96 ms on the Mac, under the sizing rule. The verdict was right in every run. The other thin margins are listed in `CHANGELOG.md` under the release's known limits, and in [known limits](known-limits.md).

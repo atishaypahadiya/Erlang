@@ -48,7 +48,7 @@ import { loadavg } from 'node:os';
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 import { waitForNoLock, active, describe as describeLock, EXIT_LOCKED } from '../../lib/itten-lock.js';
 import { CAPS, profile, checkRun, checkStep, Refused } from '../../lib/load-guard.js';
-import { scenario } from '../../lib/k6-scenario.js';
+import { scenario, backgroundOutcomes } from '../../lib/k6-scenario.js';
 import { exitOnCrash } from '../../lib/crash.js';
 import { closed } from '../../lib/child.js';
 
@@ -830,7 +830,9 @@ async function runK6(k6, app, step, base, caps) {
   const heapSeries = [];
   const heapEvery = Math.max(1, Math.floor(step.seconds / 8));
   if (step.measure?.includes('memory')) heapBefore = await app.probe('memory');
-  const child = spawn(k6, ['run', '--no-usage-report', '--quiet', '--no-color', script], { stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME, K6_NO_USAGE_REPORT: 'true' } });
+  const consoleFile = `${base}.console.log`;
+  rmSync(consoleFile, { force: true });
+  const child = spawn(k6, ['run', '--no-usage-report', '--quiet', '--no-color', ...(step.background ? [`--console-output=${consoleFile}`] : []), script], { stdio: ['ignore', 'ignore', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME, K6_NO_USAGE_REPORT: 'true' } });
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d; });
   // 'close', not 'exit': k6's stderr can still be arriving when it exits, and
@@ -866,5 +868,6 @@ async function runK6(k6, app, step, base, caps) {
   const loop = step.measure?.includes('loop') ? await app.probe('loop') : null;
   // The calls the stub received during the step, by host (attempts, L06).
   const upstream = stub.hits.length ? Object.entries(stub.hits.reduce((m, h) => ({ ...m, [h.host]: (m[h.host] ?? 0) + 1 }), {})).map(([host, calls]) => ({ host, calls })) : null;
-  return { interrupted: false, counts, served: trend('erlang_served_ms'), refusals: trend('erlang_refused_ms'), ...(statements ? { statements: { calls: Object.values(statements).reduce((a, x) => a + x.calls, 0), rows: Object.values(statements).reduce((a, x) => a + x.rows, 0), blocks: Object.values(statements).reduce((a, x) => a + (x.blocks ?? 0), 0), byQuery: statements } } : {}), ...(loop ? { loop: { maxMs: loop.maxMs, meanMs: loop.meanMs } } : {}), ...(upstream ? { upstream } : {}), ...(heapBefore ? { heap: { before: heapBefore.heapUsed, after: heapAfter?.heapUsed ?? null, points: [{ t: 0, answered: heapBefore.answered, heapUsed: heapBefore.heapUsed }, ...heapSeries, ...(heapAfter ? [{ t: step.seconds, answered: heapAfter.answered, heapUsed: heapAfter.heapUsed }] : [])] } } : {}), samples };
+  const background = step.background ? backgroundOutcomes(existsSync(consoleFile) ? readFileSync(consoleFile, 'utf8') : '', step.seconds) : null;
+  return { interrupted: false, counts, ...(background ? { background } : {}), served: trend('erlang_served_ms'), refusals: trend('erlang_refused_ms'), ...(statements ? { statements: { calls: Object.values(statements).reduce((a, x) => a + x.calls, 0), rows: Object.values(statements).reduce((a, x) => a + x.rows, 0), blocks: Object.values(statements).reduce((a, x) => a + (x.blocks ?? 0), 0), byQuery: statements } } : {}), ...(loop ? { loop: { maxMs: loop.maxMs, meanMs: loop.meanMs } } : {}), ...(upstream ? { upstream } : {}), ...(heapBefore ? { heap: { before: heapBefore.heapUsed, after: heapAfter?.heapUsed ?? null, points: [{ t: 0, answered: heapBefore.answered, heapUsed: heapBefore.heapUsed }, ...heapSeries, ...(heapAfter ? [{ t: step.seconds, answered: heapAfter.answered, heapUsed: heapAfter.heapUsed }] : [])] } } : {}), samples };
 }

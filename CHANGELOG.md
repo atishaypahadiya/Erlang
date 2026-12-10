@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Changed: how L09's export step is judged under load.** The load form sends one export every 4 s and judges the step on the event loop's longest stretch, at 200 ms and three times the other twin's, as it judges signup. It used to send 2 a second and judge the share of avatar requests answered late. At a rate the clean twin can serve, that share stays under its 0.3 bar (0.19 to 0.28 in CI run 48569336262), so it could no longer find the planted export. The static and trace findings for L09 are unchanged.
+- **Changed: the load harness records each background request.** `raw.json` lists, for a step's background, when each request started and ended, its status, k6's error text, and whether it was still in flight when the step's time was up. A rate under one a second is now accepted.
+- **Fixed: L09's clean twin was over capacity.** The clean twin was given more export work than it could finish: one export every 0.5 s against about 0.7 s of work each, so its exports queued for the whole step and slow runners timed the last ones out, which failed the form (CI run 48548112936).
 - **Fixed: k6's output on a failure.** The load harness now waits for k6's stderr to close before it reports "k6 exited", so the message keeps the end of k6's output. It read on the process's exit, when the last lines could still be arriving.
 
 ## 0.3.0

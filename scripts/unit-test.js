@@ -219,6 +219,8 @@ console.log('\nThe load guard: loopback only, within caps');
   ok('checkRun: both twins, every repeat: 2 x 3 x 35 s = 210 s', GUARD.checkRun({ steps: [{ id: 'a', rate: 50, seconds: 15 }, { id: 'b', rate: 150, seconds: 20 }] }, GUARD.CAPS.local) === 210);
   ok('checkRun: over the run cap is refused', refused(() => GUARD.checkRun({ repeats: 10, steps: [{ id: 'a', rate: 50, seconds: 20 }, { id: 'b', rate: 50, seconds: 20 }] }, GUARD.CAPS.local)));
   const text = k6Scenario({ base: 'http://127.0.0.1:5000', step: { id: 'past', method: 'GET', path: '/orders/1', rate: 150, seconds: 20, okMs: 500, timeoutMs: 5000 }, summaryFile: '/x/s.json', vus: 400 });
+  const slow = scenario({ base, step: { id: 's', path: '/a', rate: 20, seconds: 10, background: { path: '/b', rate: 0.25 } }, summaryFile: 's.json', vus: 50 });
+  ok('k6 scenario: a rate under one a second is one request per its interval, since k6 takes whole numbers only (0.25 a second: 1 every 4,000 ms)', /background: \{ executor: 'constant-arrival-rate', exec: 'background', rate: 1, timeUnit: '4000ms'/.test(slow) && /step: \{ executor: 'constant-arrival-rate', rate: 20, timeUnit: '1s'/.test(slow), slow.split('\n').filter((l) => /executor/.test(l)).join(' '));
   ok('k6 scenario: an open model at the step\'s rate, to the twin only', text.includes("executor: 'constant-arrival-rate', rate: 150") && text.includes("duration: '20s'") && text.includes('"http://127.0.0.1:5000/orders/1"') && text.includes('maxVUs: 400'));
   ok('k6 scenario: a target that is not loopback is refused before any script is written', refused(() => k6Scenario({ base: 'http://203.0.113.9:80', step: { id: 'x', path: '/', rate: 1, seconds: 1 }, summaryFile: 'x', vus: 1 })));
 }
@@ -305,6 +307,18 @@ console.log('\nThe load judge (compare), on recorded runs');
   const form = join(OUT, 'load-l09');
   rmSync(form, { recursive: true, force: true });
   for (const d of ['planted', 'clean', 'load']) cpSync(join(ROOT, 'fixtures', 'L09-blocking-work', d), join(form, d), { recursive: true });
+  // These cases exercise the judge's late-share margins and a background
+  // declared for the planted twin, on the export step as the form had it
+  // through 0.3.0 (2 exports a second, judged on the avatars' late share).
+  // The form as it is now is judged further down.
+  {
+    const at = join(form, 'load', 'load.json');
+    const spec = JSON.parse(readFileSync(at, 'utf8'));
+    const e = spec.steps.find((x) => x.id === 'export');
+    Object.assign(e, { metric: 'late-share', floor: 0.3, cleanMax: 0.05, plantedBackgroundFailures: 'Blocking work: at 2 a second the planted twin\'s own exports queue past k6\'s timeout.', background: { ...e.background, rate: 2 } });
+    delete e.measure;
+    writeFileSync(at, JSON.stringify(spec, null, 2));
+  }
   const out = join(form, 'out');
   // signup is judged on the event loop's longest stretch (loop.maxMs): about
   // 175 ms where the hashing runs on the main thread, 4 ms where it does not.
@@ -369,6 +383,31 @@ console.log('\nThe load judge (compare), on recorded runs');
   ok('  twins that answer every request pass both acceptance lines', /^PASS  L09 express load acceptance: the planted twin fails no request/m.test(good.text) && /^PASS  L09 express load acceptance: the clean twin fails no request  \(4 step\(s\), 5 repeat\(s\)\)/m.test(good.text), good.text);
   const decoyBar = run((k) => [step('signup', 180 + k), step('login', 190 + k), step('export', 150 + k), step('codes', k === 1 ? 80 : 4)]);
   ok('  one decoy pair late 0.4, past the judge\'s bar: fails outright', decoyBar.code === 1 && /REACHED THE BAR in pair\(s\) 2/.test(decoyBar.text) && /^FAIL  L09 express load decoy margin/m.test(decoyBar.text), decoyBar.text);
+  rmSync(form, { recursive: true, force: true });
+  // The form as it is: export once every 4 s, judged on the loop's longest
+  // stretch like signup, at 3x and 200 ms. On CI the planted twin's gzipSync
+  // holds the loop about 670 ms and the clean twin's main thread 20 to 25 ms
+  // (run 48569336262).
+  for (const d of ['planted', 'clean', 'load']) cpSync(join(ROOT, 'fixtures', 'L09-blocking-work', d), join(form, d), { recursive: true });
+  const real = JSON.parse(readFileSync(join(form, 'load', 'load.json'), 'utf8')).steps.find((x) => x.id === 'export');
+  ok('L09\'s export step: one export every 4 s, judged on the loop\'s longest stretch at 200 ms, the clean twin held to 100 ms, no failures declared', real.background.rate === 0.25 && real.metric === 'loop-max' && real.floor === 200 && real.cleanMax === 100 && real.measure.includes('loop') && real.plantedBackgroundFailures === undefined, JSON.stringify(real));
+  const held = (st, ms) => ({ ...st, loop: { maxMs: ms, meanMs: 1 } });
+  const now = (exportPlanted, exportClean = () => 21) => {
+    rmSync(out, { recursive: true, force: true });
+    for (const t of ['planted', 'clean']) mkdirSync(join(out, t), { recursive: true });
+    writeFileSync(join(out, 'raw.json'), JSON.stringify({ profile: 'ci', fixture: 'L09', form: 'express', repeats: [0, 1, 2, 3, 4].map((k) => ({
+      planted: { steps: [step('signup', 180 + k), step('login', 190 + k), held(step('export', 30), exportPlanted(k)), step('codes', 4)] },
+      clean: { steps: [step('signup', 4), step('login', 4), held(step('export', 0), exportClean(k)), step('codes', 4)] },
+    })) }));
+    const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'load', 'judge.js'), form, out], { encoding: 'utf8' });
+    return { code: r.status, text: (r.stdout + r.stderr).trim() };
+  };
+  const found = now((k) => 665 + k);
+  ok('  the planted loop held 665 ms an export against 21 ms: found, the margin kept, though the avatars are late only 0.15 of the time', found.code === 0 && /^PASS  L09 express load planted: 3\/3/m.test(found.text) && /^PLANTED  L09 express load planted step export \(loop-max\): \[665,/m.test(found.text) && !/SHORT|OVER/.test(found.text), found.text);
+  const thinNow = now(() => 300);
+  ok('  held 300 ms, over the 200 ms bar but under twice it: found, and the planted margin fails', thinNow.code === 1 && /^PASS  L09 express load planted: 3\/3/m.test(thinNow.text) && /^PLANTED  L09 express load planted step export \(loop-max\): \[300,.*twice the floor 400.*SHORT on the median/m.test(thinNow.text), thinNow.text);
+  const cleanHeld = now((k) => 665 + k, (k) => (k === 3 ? 120 : 21));
+  ok('  the clean twin\'s loop held 120 ms in one pair, over its 100 ms: the form fails on the acceptance line', cleanHeld.code === 1 && /^FAIL  L09 express load acceptance: step export, the clean twin's ms, the event loop's longest stretch at most 100 in every pair/m.test(cleanHeld.text), cleanHeld.text);
   rmSync(form, { recursive: true, force: true });
 }
 
@@ -586,6 +625,32 @@ console.log('\nA child process\'s output is read once its pipes have closed');
   ok('  each allowed handler is still there, once: an allowlist entry that matches nothing is stale', JSON.stringify(seen.sort()) === JSON.stringify(want.sort()), JSON.stringify(seen));
   const probe = (line) => [...line.matchAll(HANDLER)].length;
   ok('  control: the pattern sees on, once and a template-quoted name, and not a comment about \'close\', not \'exit\'', probe("k6.on('exit', done)") === 1 && probe('proc.once("exit", f)') === 1 && probe('x.on(`exit`, f)') === 1 && probe("// 'close', not 'exit': the output") === 0 && probe("child.on('close', f)") === 0);
+}
+
+console.log('\nA step\'s background requests, one by one');
+{
+  const { backgroundOutcomes } = await import('../lib/k6-scenario.js');
+  // k6's console file, as k6 v2 writes it: logfmt, the message a quoted string.
+  const line = (o) => `time="2026-12-10T06:01:51-08:00" level=info msg=${JSON.stringify(JSON.stringify(o))}`;
+  const s0 = 1796911311718;
+  const text = [
+    line({ erlangBackground: 'start', n: 0, at: s0 + 2, scenarioStart: s0 }),
+    line({ erlangBackground: 'end', n: 0, at: s0 + 11, status: 200, error: null, errorCode: null }),
+    line({ erlangBackground: 'start', n: 1, at: s0 + 501, scenarioStart: s0 }),
+    line({ erlangBackground: 'end', n: 1, at: s0 + 504, status: 0, error: 'EOF', errorCode: 1000 }),
+    line({ erlangBackground: 'start', n: 2, at: s0 + 1001, scenarioStart: s0 }),
+    line({ erlangBackground: 'start', n: 3, at: s0 + 1501, scenarioStart: s0 }),
+    line({ erlangBackground: 'end', n: 2, at: s0 + 11001, status: 0, error: 'request timeout', errorCode: 1050 }),
+    line({ erlangBackground: 'start', n: 4, at: s0 + 1900, scenarioStart: s0 }),
+    line({ erlangBackground: 'end', n: 4, at: s0 + 2300, status: 200, error: null, errorCode: null }),
+    line({ erlangBackground: 'start', n: 5, at: s0 + 1950, scenarioStart: s0 }),
+    line({ erlangBackground: 'end', n: 5, at: s0 + 1990, status: 500, error: null, errorCode: 1500 }),
+    'time="2026-12-10T06:01:52-08:00" level=info msg="something a twin never logs here"',
+  ].join('\n');
+  const got = backgroundOutcomes(text, 2);
+  ok('each request has its start, end, status and k6\'s error text: ok, a reset, a timeout, a 500', JSON.stringify(got.map((r) => [r.n, r.startMs, r.endMs, r.status, r.outcome])) === JSON.stringify([[0, 2, 11, 200, 'ok'], [1, 501, 504, 0, 'error: EOF'], [2, 1001, 11001, 0, 'timeout'], [3, 1501, null, null, 'cut off'], [4, 1900, 2300, 200, 'ok'], [5, 1950, 1990, 500, 'status 500']]), JSON.stringify(got));
+  ok('  a request with no end line was cut off; one that ended after the step\'s 2 s was in flight at its end and still answered', got[3].cutOff && got[3].inFlightAtStepEnd && !got[4].cutOff && got[4].inFlightAtStepEnd && !got[0].inFlightAtStepEnd && got[2].inFlightAtStepEnd, JSON.stringify(got));
+  ok('  no console file, or no background line in it: no requests', backgroundOutcomes('', 2).length === 0);
 }
 
 console.log('\nMeasured and declared values; the release gate\'s comparison');
