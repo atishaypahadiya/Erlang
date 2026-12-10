@@ -545,6 +545,48 @@ console.log('\nA child process\'s output is read once its pipes have closed');
   ok('  control: read on \'exit\', as the load harness did through 0.3.0, the last line is missing', early.code === 0 && !early.stderr.includes('the last line'), JSON.stringify(early));
   writeFileSync(join(dir, 'exit'), '');
 }
+{
+  // No script or library reads a child process's output on 'exit'. Every
+  // 'exit' handler in scripts/ and lib/ must be one of these two, both in
+  // scripts/trace/run.js and both on the twin's server process, whose stdout
+  // and stderr go to a log file by descriptor and never through a pipe:
+  //   child.on('exit', (code) => { exited = code ?? 'signal'; });
+  //     notes that the twin has ended, while the harness waits for it to listen
+  //   child.once('exit', ok);   (inside the "stop:" the same function returns)
+  //     waits for the twin to end after SIGTERM
+  // This file is not searched: it holds the pattern itself and the control
+  // above, which reads on 'exit' on purpose.
+  const ALLOWED = {
+    'scripts/trace/run.js': ["child.on('exit', (code) => { exited = code ?? 'signal'; });", "child.once('exit', ok);"],
+  };
+  const HANDLER = /\.(?:on|once|addListener|prependListener|prependOnceListener)\(\s*(['"`])exit\1/g;
+  const SELF = 'scripts/unit-test.js';
+  const files = [];
+  const walk = (rel) => {
+    for (const e of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
+      const at = `${rel}/${e.name}`;
+      if (e.isDirectory()) { if (e.name !== 'node_modules') walk(at); } else if (/\.(?:js|mjs|cjs)$/.test(e.name) && at !== SELF) files.push(at);
+    }
+  };
+  walk('scripts');
+  walk('lib');
+  const seen = [];
+  const strays = [];
+  for (const file of files) {
+    readFileSync(join(ROOT, file), 'utf8').split('\n').forEach((line, k) => {
+      for (const m of line.matchAll(HANDLER)) {
+        const from = line.lastIndexOf('child', m.index);
+        const allowed = (ALLOWED[file] ?? []).find((text) => from >= 0 && line.startsWith(text, from));
+        if (allowed) seen.push(`${file}: ${allowed}`); else strays.push(`${file}:${k + 1}`);
+      }
+    });
+  }
+  const want = Object.entries(ALLOWED).flatMap(([file, texts]) => texts.map((text) => `${file}: ${text}`));
+  ok(`no 'exit' handler in scripts/ or lib/ but the two on the twin's server process (${files.length} files searched): a child's output is read on 'close'`, strays.length === 0, strays.join(', '));
+  ok('  each allowed handler is still there, once: an allowlist entry that matches nothing is stale', JSON.stringify(seen.sort()) === JSON.stringify(want.sort()), JSON.stringify(seen));
+  const probe = (line) => [...line.matchAll(HANDLER)].length;
+  ok('  control: the pattern sees on, once and a template-quoted name, and not a comment about \'close\', not \'exit\'', probe("k6.on('exit', done)") === 1 && probe('proc.once("exit", f)') === 1 && probe('x.on(`exit`, f)') === 1 && probe("// 'close', not 'exit': the output") === 0 && probe("child.on('close', f)") === 0);
+}
 
 console.log('\nMeasured and declared values; the release gate\'s comparison');
 {
