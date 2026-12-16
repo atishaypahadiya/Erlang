@@ -46,6 +46,14 @@ export const THRESHOLDS = {
     SMALL_RANDOM: 'Bytes: a synchronous randomBytes call with a literal size at most this is not reported.',
     BCRYPTJS_COST: 'bcryptjs cost: a call with a cost below this is not reported.',
     BCRYPTJS_DEFAULT: 'bcryptjs cost assumed for genSalt or genSaltSync called with no rounds.',
+    REGEX_SAFE_LENGTH: 'Characters: a quadratic pattern on input cut to at most this many is not reported.',
+  },
+  'checks/dynamic-page.js': {
+    MAX_REACH: 'Components and functions followed from a page or a layout.',
+    NAMED: 'Routes named in a message before the rest are counted.',
+  },
+  'checks/client-load.js': {
+    MAX_CALL_DEPTH: 'Project functions followed from an effect, a timer or a queryFn to the call that reaches the API.',
   },
   'checks/oversized-payload.js': {
     FIXED_LIST: 'Items: a literal list of at most this many is treated as fixed, not growing.',
@@ -70,7 +78,9 @@ const RECOGNISED = {
   'checks/pool-sizing.js': { DIRECT_NAMES: 'Variable names read as the direct connection' },
   'checks/missing-index.js': { WHERE_METHODS: 'Prisma methods whose where is read', RANGE: 'Prisma filter operators read', SUPABASE_FILTERS: 'supabase-js filters read' },
   'checks/rls-cost.js': { AUTH_FUNCTIONS: 'Functions of the auth schema read as the same for every row' },
-  'checks/blocking-work.js': { CHILD: 'child_process synchronous calls', BCRYPTJS: 'bcryptjs functions' },
+  'checks/blocking-work.js': { CHILD: 'child_process synchronous calls', BCRYPTJS: 'bcryptjs functions', REGEX_ON_PATTERN: 'Pattern methods read', REGEX_ON_STRING: 'String methods read with a pattern' },
+  'checks/dynamic-page.js': { REQUEST_APIS: 'Next.js functions read as reading the request', AUTH_MODULES: 'Auth packages read as reading the session', AUTH_FUNCTIONS: 'Imported function names read as reading the session' },
+  'checks/client-load.js': { EFFECTS: 'React effect hooks', HTTP_CLIENTS: 'HTTP clients besides fetch', QUERY_MODULES: 'TanStack Query packages', QUERY_HOOKS: 'TanStack Query hooks' },
   'checks/oversized-payload.js': { CALL_METHODS: 'Client methods counted as a call to a service' },
   'checks/memory-growth.js': { REMOVERS: 'Methods counted as removing' },
   'checks/no-cache.js': { CACHE_LIBS: 'Cache libraries', ITERATORS: 'Array methods counted as a loop' },
@@ -106,7 +116,7 @@ function constants(ts, sf) {
   return out;
 }
 
-const RULE_ID = /\b(?:TMO|DAT|STB|CAP|OVL|RTY|MEA|HST)-\d{2}\b/g;
+const RULE_ID = /\b(?:TMO|DAT|STB|CAP|OVL|RTY|MEA|HST|CLT|RND)-\d{2}\b/g;
 const uniq = (xs) => [...new Set(xs)];
 
 function commands(ts, read) {

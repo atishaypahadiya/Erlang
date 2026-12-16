@@ -121,17 +121,22 @@ Rules named in the source: STB-08, STB-09, TMO-04.
 
 Source: `checks/blocking-work.js`.
 
-Rules named in the source: OVL-12.
+Rules named in the source: OVL-12, OVL-13.
 
 | Constant | Value | Meaning |
 | --- | --- | --- |
 | `SMALL_RANDOM` | 1024 | Bytes: a synchronous randomBytes call with a literal size at most this is not reported. |
 | `BCRYPTJS_COST` | 10 | bcryptjs cost: a call with a cost below this is not reported. |
 | `BCRYPTJS_DEFAULT` | 10 | bcryptjs cost assumed for genSalt or genSaltSync called with no rounds. |
+| `REGEX_SAFE_LENGTH` | 10000 | Characters: a quadratic pattern on input cut to at most this many is not reported. |
 
 child_process synchronous calls (`CHILD`): `execSync`, `execFileSync`, `spawnSync`.
 
 bcryptjs functions (`BCRYPTJS`): `hash`, `compare`, `hashSync`, `compareSync`.
+
+Pattern methods read (`REGEX_ON_PATTERN`): `test`, `exec`.
+
+String methods read with a pattern (`REGEX_ON_STRING`): `match`, `matchAll`, `replace`, `replaceAll`, `search`, `split`.
 
 ## `oversized-payload`
 
@@ -202,3 +207,50 @@ Rules named in the source: HST-01, HST-02, HST-03.
 Strength: MUST for HST-01, SHOULD for HST-02, SHOULD for HST-03.
 
 Functions of the auth schema read as the same for every row (`AUTH_FUNCTIONS`): `uid`, `jwt`, `role`, `email`.
+
+## `deadline-order`
+
+Source: `checks/deadline-order.js`.
+
+Rules named in the source: TMO-04, TMO-05.
+
+Strength: SHOULD.
+
+## `dynamic-page`
+
+Source: `checks/dynamic-page.js`.
+
+Rules named in the source: RND-01, RND-02, RND-03.
+
+Strength: SHOULD for RND-01, SHOULD for RND-02, SHOULD for RND-03.
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `MAX_REACH` | 6 | Components and functions followed from a page or a layout. |
+| `NAMED` | 5 | Routes named in a message before the rest are counted. |
+
+Next.js functions read as reading the request (`REQUEST_APIS`): `cookies`, `headers`, `connection`.
+
+Auth packages read as reading the session (`AUTH_MODULES`): `next-auth`, `@auth/nextjs`, `@clerk/nextjs`, `@clerk/nextjs/server`, `@supabase/ssr`, `@supabase/auth-helpers-nextjs`, `iron-session`, `better-auth`, `lucia`, `@kinde-oss/kinde-auth-nextjs/server`, `@workos-inc/authkit-nextjs`.
+
+Imported function names read as reading the session (`AUTH_FUNCTIONS`): `auth`, `getServerSession`, `getSession`, `currentUser`, `getUser`, `getCurrentUser`.
+
+## `client-load`
+
+Source: `checks/client-load.js`.
+
+Rules named in the source: CLT-01, CLT-02, CLT-03, CLT-04, RTY-03.
+
+Strength: MUST for CLT-01, SHOULD for CLT-02, SHOULD for CLT-03, SHOULD for CLT-04.
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `MAX_CALL_DEPTH` | 3 | Project functions followed from an effect, a timer or a queryFn to the call that reaches the API. |
+
+React effect hooks (`EFFECTS`): `useEffect`, `useLayoutEffect`.
+
+HTTP clients besides fetch (`HTTP_CLIENTS`): `axios`, `got`, `ky`.
+
+TanStack Query packages (`QUERY_MODULES`): `@tanstack/react-query`, `react-query`.
+
+TanStack Query hooks (`QUERY_HOOKS`): `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`.

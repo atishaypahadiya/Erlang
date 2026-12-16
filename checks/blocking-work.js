@@ -1,4 +1,4 @@
-// blocking-work (OVL-12; fixture L09): synchronous I/O and CPU-heavy
+// blocking-work (OVL-12, OVL-13; fixture L09): synchronous I/O and CPU-heavy
 // synchronous calls in code a request handler reaches. While one runs, the
 // process serves no other request. Static: reads source, runs nothing.
 //
@@ -88,7 +88,7 @@ const GUIDED_NOTE = {
   fs: 'Use node:fs/promises and await it, or read the file once at startup if it does not change (OVL-12). existsSync has no promise form: use fs.promises.access, or open the file and handle ENOENT.',
   child_process: 'Use execFile or spawn, promisified or with their events, so the request thread is free while the child runs (OVL-12).',
   bcrypt: 'Use bcrypt.hash and bcrypt.compare, which return promises, and await them (OVL-12).',
-  regex: 'Rewrite the pattern so that no run of characters can be split in more than one way, or cut the input to a length the pattern is quick on before it is matched (a quadratic pattern only: a cut does not help an exponential one). A fixed text is found with includes or indexOf, and a parser from a library reads an email address or a URL in linear time (OVL-12).',
+  regex: 'Rewrite the pattern so that no run of characters can be split in more than one way, or cut the input to a length the pattern is quick on before it is matched (a quadratic pattern only: a cut does not help an exponential one). A fixed text is found with includes or indexOf, and a parser from a library reads an email address or a URL in linear time (OVL-13).',
   bcryptjs: 'Hash off the request thread: Node\'s crypto.scrypt (its callback form runs on the worker pool), the native bcrypt package, or bcryptjs in a worker thread. Existing bcrypt hashes need a migration path: verify a login with the old hash, then re-hash the password with the new scheme and store it, so each account moves over at its next login (OVL-12).',
 };
 
@@ -202,9 +202,10 @@ export function run(root, { handlers: brief = [] } = {}) {
     findings.push({
       keyParts: [`${loc.file}#${loc.symbol ?? '<module>'}`, `regex.${slow.shape}`],
       locations: [loc], endpoints,
-      message: `${who} matches request input (${from.text}) against /${p.source}/${p.flags} in code that ${labels.join(' and ')} run${labels.length > 1 ? '' : 's'}: ${how}. When the match fails, V8 tries them all on the request thread, and the time is ${slow.growth}: ${scale}. While it runs, the process serves no other request (Node.js, "Don't Block the Event Loop"; OVL-12).`,
+      message: `${who} matches request input (${from.text}) against /${p.source}/${p.flags} in code that ${labels.join(' and ')} run${labels.length > 1 ? '' : 's'}: ${how}. When the match fails, V8 tries them all on the request thread, and the time is ${slow.growth}: ${scale}. While it runs, the process serves no other request (Node.js, "Don't Block the Event Loop"; OVL-13).`,
       fix: { kind: 'guided', locations: [lineOnly(n), ...(lineOnly(p.node).line !== lineOnly(n).line || p.node.getSourceFile() !== n.getSourceFile() ? [lineOnly(p.node)] : [])], note: GUIDED_NOTE.regex },
       blocking: 'regex',
+      rule: 'OVL-13',
       unresolved: false,
     });
   }
@@ -424,9 +425,9 @@ export function run(root, { handlers: brief = [] } = {}) {
       fingerprint: n === 1 ? fp : `${fp}|${n}`,
       message: f.message,
       detection: ['static'],
-      rules: ['OVL-12'],
+      rules: [f.rule ?? 'OVL-12'],
       where: { locations: f.locations, ...(f.endpoints.length ? { endpoints: f.endpoints } : {}) },
-      extension: { strength: 'SHOULD', blocking: f.blocking, fix: f.fix },
+      extension: { strength: f.rule === 'OVL-13' ? 'MUST' : 'SHOULD', blocking: f.blocking, fix: f.fix },
     });
   });
   return { findings: out, run: stats };

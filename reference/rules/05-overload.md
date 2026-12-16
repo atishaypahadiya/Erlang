@@ -85,3 +85,12 @@ Strength: SHOULD · Evidence: platform · Check: static, load
 In Node.js, a request handler does not run synchronous I/O or CPU-heavy synchronous calls: `*Sync` file, compression, child-process and crypto calls, and synchronous password hashing. It uses their asynchronous forms, which run on the worker pool, or moves the work to a worker thread or to startup.
 
 *Why:* the Node.js guide: "If a thread is taking a long time to execute a callback (Event Loop) or a task (Worker), we call it "blocked". While a thread is blocked working on behalf of one client, it cannot handle requests from any other clients". It lists the synchronous APIs a server "should not use" (`crypto.randomBytes` (synchronous version), `crypto.randomFillSync`, `crypto.pbkdf2Sync`, `zlib.inflateSync`, `zlib.deflateSync`, the synchronous file system APIs, `child_process.spawnSync`, `execSync` and `execFileSync`). It warns that input that blocks a thread lets "a malicious client" make "a Denial of Service attack" [S37]. bcrypt: "Bcrypt hashing is CPU intensive which will cause the sync APIs to block the event loop and prevent your application from servicing any inbound requests or events" [S38].
+
+### OVL-13 · A pattern matched against input takes time in proportion to the input
+Strength: MUST · Evidence: platform · Check: static, trace
+
+A regular expression that is matched against text a client chooses cannot take exponential or quadratic time in the text's length. No repeat sits inside a repeat where one run of characters could be split between them (`(a+)+`), no repeated alternatives match the same text (`(a|a)*`), and no two repeats over the same characters sit side by side. A pattern that cannot be rewritten meets only input cut to a length it is quick on.
+
+*Why:* the match runs on the request thread (OVL-12). "A vulnerable regular expression is one on which your regular expression engine might take exponential time"; the guide's rules of thumb start "Avoid nested quantifiers like `(a+)*`" and "Avoid OR's with overlapping clauses, like `(a|a)*`" [S37]. V8's matcher "is a backtracking engine", whose "runtime can blow up exponentially in the size of the input string" [S48]. In Erlang's own measurement on Node 26.13.1, `/^(a+)+$/` took 1.3 s to refuse 28 characters, and the quadratic `/\s+$/` took 4.1 s on 100,000 (`docs/numbers.md`).
+
+Sources: [S37][S48]

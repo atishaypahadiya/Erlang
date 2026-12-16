@@ -1187,6 +1187,110 @@ console.log('\nretry-policy: libraries and loops');
   expectFindings('No handler found: info', { 'job.js': "import axios from 'axios';\nexport async function job() {\n  while (true) {\n    try {\n      return (await axios.get('http://up.test/a', { timeout: 2000 })).data;\n    } catch (err) {\n      if (err.response?.status < 500) throw err;\n    }\n  }\n}\n" }, [['info', 'job.js', 3, 'guided'], ['info', 'job.js', 3, 'guided']], RP);
 }
 
+console.log('\nregular expressions: which patterns grow faster than their input');
+{
+  const { superLinear, slowInput } = await import(pathToFileURL(join(ROOT, 'lib', 'regex.js')).href);
+  const ms = (re, text) => { const t = process.hrtime.bigint(); re.test(text); return Number(process.hrtime.bigint() - t) / 1e6; };
+  // Each named pattern must be slow on the input Erlang says is slow, and
+  // quick on the same number of characters it accepts: the rule's claim, run.
+  const slow = [['^(a+)+$', 'exponential', 'nested'], ['^(\\w+\\s?)*$', 'exponential', 'nested'], ['^(\\d+\\.?)+$', 'exponential', 'nested'], ['^(?:[a-z0-9]+-?)*$', 'exponential', 'nested'], ['^(a|b+)+$', 'exponential', 'nested'],
+    ['^(.|\\s)*x$', 'exponential', 'alternation'], ['<(?:.|\\s)*?>', 'exponential', 'alternation'], ['^"([^"]|\\\\.)*"$', 'exponential', 'alternation'],
+    ['^\\d+\\.?\\d*$', 'quadratic', 'adjacent'], ['^\\s*\\s*x', 'quadratic', 'adjacent'], ['\\s+$', 'quadratic', 'unanchored'], ['\\d+px', 'quadratic', 'unanchored'], ['^\\s+|\\s+$', 'quadratic', 'unanchored']];
+  for (const [src, growth, shape] of slow) {
+    const f = superLinear(src);
+    const n = growth === 'exponential' ? 24 : 20000;
+    const took = f ? ms(new RegExp(src), slowInput(f, n)) : 0;
+    ok(`/${src}/ is ${growth} (${shape}), and slow on its input`, !!f && f.growth === growth && f.shape === shape && took > 20, f ? `${f.growth} ${f.shape}; ${took.toFixed(0)} ms on ${n} repeats` : 'not named');
+  }
+  const safe = ['^(a+b)+$', '^\\d+$', '^[a-z0-9]+(?:-[a-z0-9]+)*$', '^\\w+@\\w+\\.com$', '^(foo|bar)+$', '^\\d{4}-\\d{2}-\\d{2}$', '^a+', '^(a|ab)*$', '^\\s*$', '\\bfoo\\b', '^[^@]+@[^@]+$', '^/api/(\\w+)/(\\d+)$', '^(\\w+,)+$', '^\\d+(?:\\.\\d+)?$', '<[^>]*>', '\\s+', '^(a+)+', '[a-z'];
+  const named = safe.filter((src) => superLinear(src));
+  ok(`${safe.length} patterns with no such shape, one of them malformed, are not named`, named.length === 0, named.join('  '));
+  ok('a sticky pattern that starts with a repeat is not named', superLinear('\\s+$', 'y') === null, '');
+}
+
+console.log('\nblocking-work: regular expressions on request input');
+{
+  const BW = ['blocking-work'];
+  const app = (body, top = '') => ({ 'src/app.js': `import express from 'express';\nconst app = express();\n${top}\napp.post('/x', (req, res) => {\n${body}\n});\napp.listen(3000);\n` });
+  expectFindings('An exponential pattern in a const, tested on the body: warning, guided', app('  res.json(SLUG.test(req.body.slug));', 'const SLUG = /^(?:[a-z0-9]+-?)*$/;'), [['warning', 'src/app.js', 5, 'guided']], BW);
+  expectFindings('  through new RegExp of a string literal', app("  res.json(new RegExp('^(a+)+$').test(req.query.q));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+  expectFindings('  through match and replace on the input', app("  const a = req.body.a.match(/^(\\w+\\s?)*$/);\n  res.json([a, String(req.body.b).replace(/\\s+$/, '')]);"), [['warning', 'src/app.js', 5, 'guided'], ['warning', 'src/app.js', 6, 'guided']], BW);
+  expectFindings('  on a value that is not request input: nothing', app("  res.json(/^(a+)+$/.test(process.env.NAME));"), [], BW);
+  expectFindings('  a linear pattern on request input: nothing', app("  res.json(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(req.body.slug));"), [], BW);
+  expectFindings('  a pattern built from a variable is not read: nothing', app("  res.json(new RegExp(req.body.pattern).test(req.body.text));"), [], BW);
+  expectFindings('A quadratic pattern on input sliced to 200 characters: nothing', app("  res.json(String(req.body.name).slice(0, 200).replace(/\\s+$/, ''));"), [], BW);
+  expectFindings('  sliced to 50,000: warning', app("  res.json(String(req.body.name).slice(0, 50000).replace(/\\s+$/, ''));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+  expectFindings('  after a length check that returns: nothing', app("  const q = req.query.q;\n  if (q.length > 64) return res.status(400).end();\n  res.json(/^\\d+\\.?\\d*$/.test(q));"), [], BW);
+  expectFindings('  a length check that does not leave: warning', app("  const q = req.query.q;\n  if (q.length > 64) console.log('long');\n  res.json(/^\\d+\\.?\\d*$/.test(q));"), [['warning', 'src/app.js', 7, 'guided']], BW);
+  expectFindings('An exponential pattern on sliced input is still a warning', app("  res.json(/^(a+)+$/.test(req.body.s.slice(0, 100)));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+  expectFindings('With no request handler, patterns are not judged', { 'scripts/clean.js': "export const ok = (s) => /^(a+)+$/.test(s);\n" }, [], BW);
+}
+
+console.log('\ndeadline-order: a call\'s timeout against its request\'s deadline');
+{
+  const DO = ['deadline-order'];
+  const route = (body, top = 'export const maxDuration = 10;') => ({ 'app/api/x/route.ts': `${top}\nexport async function GET() {\n${body}\n}\n` });
+  expectFindings('fetch given 30 s under maxDuration = 10: warning, guided', route("  return fetch('https://a.example', { signal: AbortSignal.timeout(30_000) });"), [['warning', 'app/api/x/route.ts', 3, 'guided']], DO);
+  expectFindings('  the timeout through a const and a product', route("  return fetch('https://a.example', { signal: AbortSignal.timeout(SLOW) });", 'export const maxDuration = 10;\nconst SLOW = 30 * 1000;').valueOf(), [['warning', 'app/api/x/route.ts', 4, 'guided']], DO);
+  expectFindings('  equal to the deadline: warning', route("  return fetch('https://a.example', { signal: AbortSignal.timeout(10_000) });"), [['warning', 'app/api/x/route.ts', 3, 'guided']], DO);
+  expectFindings('  below the deadline: nothing', route("  return fetch('https://a.example', { signal: AbortSignal.timeout(9_000) });"), [], DO);
+  expectFindings('  no deadline stated: nothing', route("  return fetch('https://a.example', { signal: AbortSignal.timeout(90_000) });", ''), [], DO);
+  expectFindings('  a timeout that cannot be read: nothing', route("  return fetch('https://a.example', { signal: AbortSignal.timeout(Number(process.env.T)) });"), [], DO);
+  const express = (lines) => ({ 'src/app.js': `import express from 'express';\nimport timeout from 'connect-timeout';\nimport axios from 'axios';\nimport pg from 'pg';\n${lines}\napp.listen(3000);\n` });
+  expectFindings('connect-timeout at 5 s: the pool\'s statement_timeout and an axios instance over it', express("const pool = new pg.Pool({ statement_timeout: 60_000 });\nconst api = axios.create({ timeout: 15000 });\nconst app = express();\napp.use(timeout('5s'));\napp.get('/a', async (req, res) => res.json((await pool.query('select 1')).rows));\napp.get('/b', async (req, res) => res.json((await api.get('/s')).data));\napp.get('/c', async (req, res) => res.json((await axios.get('https://x.example', { timeout: 2000 })).data));"), [['warning', 'src/app.js', 5, 'guided'], ['warning', 'src/app.js', 10, 'guided']], DO);
+  expectFindings('server.requestTimeout on what app.listen returns', { 'src/app.js': "import express from 'express';\nconst app = express();\napp.get('/a', async (req, res) => res.json(await (await fetch('https://a.example', { signal: AbortSignal.timeout(20_000) })).json()));\nconst server = app.listen(3000);\nserver.requestTimeout = 10_000;\n" }, [['warning', 'src/app.js', 3, 'guided']], DO);
+  expectFindings('Fastify\'s requestTimeout', { 'src/app.js': "import Fastify from 'fastify';\nconst app = Fastify({ requestTimeout: 8000 });\napp.get('/a', async () => (await fetch('https://a.example', { signal: AbortSignal.timeout(8000) })).json());\napp.listen({ port: 3000 });\n" }, [['warning', 'src/app.js', 3, 'guided']], DO);
+  expectFindings('A long timeout in a script no request reaches: nothing', { ...route("  return Response.json({});"), 'scripts/sync.ts': "await fetch('https://a.example', { signal: AbortSignal.timeout(300_000) });\n" }, [], DO);
+}
+
+console.log('\ndynamic-page: pages rendered per visitor');
+{
+  const DP = ['dynamic-page'];
+  const page = 'export default function Page() { return null; }\n';
+  const layout = (body = '', top = '') => `${top}\nexport default async function Layout({ children }) {\n${body}\n  return children;\n}\n`;
+  const cookieLayout = layout('  const theme = (await cookies()).get("theme");', "import { cookies } from 'next/headers';");
+  expectFindings('cookies() in a layout over a page that reads nothing: warning, guided', { 'app/layout.tsx': cookieLayout, 'app/page.tsx': page }, [['warning', 'app/layout.tsx', 3, 'guided']], DP);
+  expectFindings('  under src/app', { 'src/app/layout.tsx': cookieLayout, 'src/app/about/page.tsx': page }, [['warning', 'src/app/layout.tsx', 3, 'guided']], DP);
+  expectFindings('  in a component the layout renders', { 'app/layout.tsx': "import { Bar } from '../components/Bar';\nexport default function Layout({ children }) { return <div><Bar />{children}</div>; }\n", 'components/Bar.tsx': "import { headers } from 'next/headers';\nexport async function Bar() {\n  const h = await headers();\n  return <p>{h.get('x-region')}</p>;\n}\n", 'app/page.tsx': page }, [['warning', 'components/Bar.tsx', 3, 'guided']], DP);
+  expectFindings('  every page under it reads the request itself: nothing', { 'app/layout.tsx': cookieLayout, 'app/page.tsx': "import { cookies } from 'next/headers';\nexport default async function Page() { return (await cookies()).get('s')?.value; }\n" }, [], DP);
+  expectFindings('  a client component is not followed: nothing', { 'app/layout.tsx': "import { Bar } from '../components/Bar';\nexport default function Layout({ children }) { return <div><Bar />{children}</div>; }\n", 'components/Bar.tsx': "'use client';\nimport { cookies } from 'next/headers';\nexport function Bar() { cookies(); return null; }\n", 'app/page.tsx': page }, [], DP);
+  expectFindings('  with cacheComponents enabled: nothing', { 'app/layout.tsx': cookieLayout, 'app/page.tsx': page, 'next.config.ts': 'export default { cacheComponents: true };\n' }, [], DP);
+  expectFindings('force-dynamic on a page that reads nothing: warning', { 'app/page.tsx': `export const dynamic = 'force-dynamic';\n${page}` }, [['warning', 'app/page.tsx', 1, 'guided']], DP);
+  expectFindings('  on a page with a searchParams prop: nothing', { 'app/page.tsx': "export const dynamic = 'force-dynamic';\nexport default async function Page({ searchParams }) { return (await searchParams).q; }\n" }, [], DP);
+  expectFindings('  on a page that calls an imported auth(): nothing', { 'app/page.tsx': "import { auth } from '@/auth';\nexport const dynamic = 'force-dynamic';\nexport default async function Page() { return (await auth())?.user?.name; }\n" }, [], DP);
+  expectFindings('  force-static, and revalidate = 60: nothing', { 'app/page.tsx': `export const dynamic = 'force-static';\nexport const revalidate = 60;\n${page}` }, [], DP);
+  expectFindings('A no-store fetch on a page that reads nothing: warning', { 'app/page.tsx': "export default async function Page() {\n  const r = await fetch('https://cms.example/posts', { cache: 'no-store' });\n  return (await r.json()).length;\n}\n" }, [['warning', 'app/page.tsx', 2, 'guided']], DP);
+  expectFindings('  with a lifetime, or with the default: nothing', { 'app/page.tsx': "export default async function Page() {\n  const a = await fetch('https://cms.example/a', { next: { revalidate: 60 } });\n  const b = await fetch('https://cms.example/b');\n  return [a.status, b.status];\n}\n" }, [], DP);
+  expectFindings('A project with no app/ pages is not judged', { 'pages/index.tsx': "export const dynamic = 'force-dynamic';\nexport default function Home() { return null; }\n" }, [], DP);
+}
+
+console.log('\nclient-load: effects, polling, refetch defaults and reconnects');
+{
+  const CL = ['client-load'];
+  const comp = (body, imports = "import { useEffect, useState, useMemo, useCallback } from 'react';") => ({ 'src/List.jsx': `${imports}\nexport function List({ id }) {\n  const [rows, setRows] = useState([]);\n${body}\n  return rows.length;\n}\n` });
+  expectFindings('An effect that fetches and depends on an object made in the component: warning, guided', comp("  const opts = { id };\n  useEffect(() => { fetch('/api/rows').then((r) => r.json()).then(setRows); }, [opts]);"), [['warning', 'src/List.jsx', 5, 'guided']], CL);
+  expectFindings('  on a function made in the component', comp("  const load = () => fetch('/api/rows').then((r) => r.json()).then(setRows);\n  useEffect(() => { load(); }, [load]);"), [['warning', 'src/List.jsx', 5, 'guided']], CL);
+  expectFindings('  the function wrapped in useCallback: nothing', comp("  const load = useCallback(() => fetch('/api/rows').then((r) => r.json()).then(setRows), []);\n  useEffect(() => { load(); }, [load]);"), [], CL);
+  expectFindings('  on a prop and on state: nothing', comp("  useEffect(() => { fetch(`/api/rows/${id}`).then((r) => r.json()).then(setRows); }, [id, rows.length]);"), [], CL);
+  expectFindings('  no dependency list: warning', comp("  useEffect(() => { fetch('/api/rows').then((r) => r.json()).then(setRows); });"), [['warning', 'src/List.jsx', 4, 'guided']], CL);
+  expectFindings('  an effect that does not call the API, on an object: nothing', comp("  const opts = { id };\n  useEffect(() => { document.title = String(opts.id); }, [opts]);"), [], CL);
+  expectFindings('  React.useEffect through the default import', comp("  React.useEffect(() => { fetch('/api/rows').then((r) => r.json()).then(setRows); });", "import React, { useState } from 'react';"), [['warning', 'src/List.jsx', 4, 'guided']], CL);
+  expectFindings('setInterval that fetches, with no visibility check: warning', comp("  useEffect(() => { const t = setInterval(() => fetch('/api/rows').then((r) => r.json()).then(setRows), 3000); return () => clearInterval(t); }, []);"), [['warning', 'src/List.jsx', 4, 'guided']], CL);
+  expectFindings('  with a visibilitychange listener in the effect: nothing', comp("  useEffect(() => { const load = () => fetch('/api/rows').then((r) => r.json()).then(setRows); let t = setInterval(load, 3000); const v = () => { clearInterval(t); if (!document.hidden) t = setInterval(load, 3000); }; document.addEventListener('visibilitychange', v); return () => clearInterval(t); }, []);"), [], CL);
+  const next = (hook, imports) => ({ 'app/api/rows/route.ts': "import pg from 'pg';\nconst pool = new pg.Pool({ max: 1 });\nexport async function GET() { return Response.json((await pool.query('select id from rows limit 10')).rows); }\n", 'app/api/ping/route.ts': 'export async function GET() { return Response.json({}); }\n', 'components/Rows.tsx': `'use client';\n${imports}\nconst get = (url) => fetch(url).then((r) => r.json());\nexport function Rows() {\n${hook}\n  return null;\n}\n` });
+  expectFindings('useSWR on its defaults for a handler that reads the database: warning', next("  const rows = useSWR('/api/rows', get);", "import useSWR from 'swr';"), [['warning', 'components/Rows.tsx', 5, 'guided']], CL);
+  expectFindings('  for a handler that reads nothing, and for another origin: nothing', next("  const a = useSWR('/api/ping', get);\n  const b = useSWR('https://other.example/rows', get);", "import useSWR from 'swr';"), [], CL);
+  expectFindings('  with SWRConfig setting the defaults: nothing', next("  const rows = useSWR('/api/rows', get);\n  if (!rows.data) return <SWRConfig value={{ revalidateOnFocus: false }}><p /></SWRConfig>;", "import useSWR, { SWRConfig } from 'swr';"), [], CL);
+  expectFindings('useQuery on its defaults: warning; with staleTime: nothing', next("  const a = useQuery({ queryKey: ['rows'], queryFn: () => get('/api/rows') });\n  const b = useQuery({ queryKey: ['rows2'], queryFn: () => get('/api/rows'), staleTime: 60_000 });", "import { useQuery } from '@tanstack/react-query';"), [['warning', 'components/Rows.tsx', 5, 'guided']], CL);
+  expectFindings('  with defaultOptions on the QueryClient: nothing', next("  const a = useQuery({ queryKey: ['rows'], queryFn: () => get('/api/rows') });", "import { useQuery, QueryClient } from '@tanstack/react-query';\nexport const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });"), [], CL);
+  expectFindings('refetchInterval with refetchIntervalInBackground: true: warning', next("  const a = useQuery({ queryKey: ['p'], queryFn: () => get('/api/ping'), refetchInterval: 5000, refetchIntervalInBackground: true });", "import { useQuery } from '@tanstack/react-query';"), [['warning', 'components/Rows.tsx', 5, 'guided']], CL);
+  const socket = (onclose) => ({ 'src/feed.js': `export function feed(url, onLine) {\n  let attempt = 0;\n  function connect() {\n    const ws = new WebSocket(url);\n    ws.onmessage = (e) => onLine(e.data);\n    ${onclose}\n  }\n  connect();\n}\n` });
+  expectFindings('A WebSocket reconnected after a fixed delay: warning', socket('ws.onclose = () => setTimeout(connect, 2000);'), [['warning', 'src/feed.js', 6, 'guided']], CL);
+  expectFindings('  reconnected at once, from addEventListener', socket("ws.addEventListener('close', () => connect());"), [['warning', 'src/feed.js', 6, 'guided']], CL);
+  expectFindings('  with a random factor in the delay: nothing', socket('ws.onclose = () => setTimeout(connect, Math.min(30000, 500 * 2 ** attempt++) * (0.5 + Math.random()));'), [], CL);
+  expectFindings('  never reconnected: nothing', socket('ws.onclose = () => onLine(null);'), [], CL);
+}
+
 console.log('\nrls-cost: policies read from the SQL files');
 {
   const RC = ['rls-cost'];

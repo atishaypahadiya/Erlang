@@ -134,7 +134,7 @@ finding/1, Erlang's extension. The erlang object of a finding/1 written by Erlan
 | `trace.warmup.method` | string | yes | |
 | `trace.warmup.path` | string | yes | |
 | `across` | "fetch", "axios", "got", "node:http" | no | pool-exhaustion: the client of the other service a connection is held across. |
-| `blocking` | "crypto", "zlib", "fs", "child_process", "bcrypt", "bcryptjs" | no | blocking-work: what the synchronous call blocks on. |
+| `blocking` | "crypto", "zlib", "fs", "child_process", "bcrypt", "bcryptjs", "regex" | no | blocking-work: what the synchronous call blocks on; regex for a pattern whose matching time grows faster than its input. |
 | `payload` | "select-star", "uncompressed", "chatty" | no | oversized-payload: what makes the response or the page view too big: every column selected, no compression, or one call per item. |
 | `load` | object | no | Load evidence (research/load-harness.md): one step of a load run at a fixed arrival rate (k6), repeated, this twin against the other. Every load finding carries the timing rule's verdict; an unreliable one is info. |
 | `load.judge` | "shedding", "statements", "bytes", "latency", "memory", "attempts", "inflight", "pool-errors", "throughput", "first-request", "connection-errors" | yes | |

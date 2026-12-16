@@ -16,6 +16,8 @@ The set draws on queueing theory (Little, Erlang, Gunther), Google's Site Reliab
 | [rules/06-stability.md](rules/06-stability.md) | STB | Which structures stop one failure spreading to the rest? |
 | [rules/07-data-access.md](rules/07-data-access.md) | DAT | How does a request read and write data, and how much does it send back? |
 | [rules/08-hosted-platforms.md](rules/08-hosted-platforms.md) | HST | What changes when the database and the functions run on someone else's platform? |
+| [rules/09-client-load.md](rules/09-client-load.md) | CLT | What load does the app's own frontend create? |
+| [rules/10-rendering.md](rules/10-rendering.md) | RND | Which pages are rendered for every visitor, and must they be? |
 
 Measurement comes first on purpose. A load test that measures the wrong thing (a closed loop that slows down with the server, a mean that hides the tail, fast errors counted as fast successes) produces a confident wrong answer, and every later rule depends on its numbers.
 

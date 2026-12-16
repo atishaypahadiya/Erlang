@@ -110,7 +110,7 @@ export function run(root) {
           if (ts.isCallExpression(n)) {
             const o = origin(cx, n.expression);
             const name = o.k === 'import' ? o.path.at(-1) : null;
-            if (o.k === 'import' && ((o.module === 'next/headers' && ['cookies', 'headers'].includes(name)) || (o.module === 'next/server' && name === 'connection'))) f.reads.push({ node: n, text: `${name}()` });
+            if (o.k === 'import' && (['next/headers', 'next/server'].includes(o.module) && REQUEST_APIS.includes(name))) f.reads.push({ node: n, text: `${name}()` });
             else if (o.k === 'import' && (AUTH_MODULES.includes(o.module) || AUTH_FUNCTIONS.includes(name)) && !functionOf(cx, n.expression)) f.reads.push({ node: n, text: `${n.expression.getText()}() from ${o.module}`, auth: true });
             else if (isGlobal(o, 'fetch')) {
               const opts = evalObject(cx, n.arguments[1]);

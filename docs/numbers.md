@@ -8,14 +8,14 @@ The release gate's results on the v0.1.0, v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1
 
 ## The fixtures
 
-Source: the `fixtures/` tree of 0.4.0, counted on 15 December 2026. These are counts of files and entries, so they do not depend on a machine. CI checks every number in this table.
+Source: the `fixtures/` tree on the 0.5.0 branch, counted on 16 December 2026. These are counts of files and entries, so they do not depend on a machine. CI checks every number in this table.
 
 | Quantity | Count |
 | --- | --- |
-| Defect classes (L01a to L15) | <!--n:classes-->16<!--/n--> |
-| Twin pairs with a defects file | <!--n:pairs-->24<!--/n--> |
-| Planted defects | <!--n:planted-->110<!--/n--> |
-| Decoys, present in both twins, that must not be reported | <!--n:decoys-->159<!--/n--> |
+| Defect classes (L01a to L20) | <!--n:classes-->18<!--/n--> |
+| Twin pairs with a defects file | <!--n:pairs-->27<!--/n--> |
+| Planted defects | <!--n:planted-->130<!--/n--> |
+| Decoys, present in both twins, that must not be reported | <!--n:decoys-->187<!--/n--> |
 | Trace forms | <!--n:trace-forms-->19<!--/n--> |
 | Load forms | <!--n:load-forms-->14<!--/n--> |
 
@@ -23,13 +23,13 @@ Source: the `fixtures/` tree of 0.4.0, counted on 15 December 2026. These are co
 
 Source: a recount on 26 November 2026 from the fixtures' defects files, the trace and load forms, and the reports of the five release runs of 21 November 2026 on GitHub-hosted `ubuntu-24.04` runners, recorded in the opening of `CHANGELOG.md`. CI derives the planted total and the documented expected misses from the fixture files. It compares the found and not-exercised counts of the trace and load rows with the changelog's sentence and checks that each row adds up to the planted total. It does not derive those four counts again, because the run reports are not in the tree. The script that would is planned for a later release.
 
-The 24 defects that 0.4.0 adds (L14, L15 and L13's serverless form) are static only, so the trace and load rows count them as not exercised.
+The 24 defects that 0.4.0 added (L14, L15 and L13's serverless form) and the 20 that 0.5.0 adds (L16, L20, L07's deadlines form and L09's four patterns) are static only, so the trace and load rows count them as not exercised.
 
 | Mode | Planted | Found | Documented expected misses | Not exercised |
 | --- | --- | --- | --- | --- |
-| Static | <!--n:planted-->110<!--/n--> | <!--n:static-found-->110<!--/n--> | 0 | 0 |
-| Trace | <!--n:planted-->110<!--/n--> | <!--n:trace-found-->65<!--/n--> | <!--n:trace-misses-->2<!--/n--> | <!--n:trace-none-->43<!--/n--> |
-| Load | <!--n:planted-->110<!--/n--> | <!--n:load-found-->33<!--/n--> | <!--n:load-misses-->1<!--/n--> | <!--n:load-none-->76<!--/n--> |
+| Static | <!--n:planted-->130<!--/n--> | <!--n:static-found-->130<!--/n--> | 0 | 0 |
+| Trace | <!--n:planted-->130<!--/n--> | <!--n:trace-found-->65<!--/n--> | <!--n:trace-misses-->2<!--/n--> | <!--n:trace-none-->63<!--/n--> |
+| Load | <!--n:planted-->130<!--/n--> | <!--n:load-found-->33<!--/n--> | <!--n:load-misses-->1<!--/n--> | <!--n:load-none-->96<!--/n--> |
 
 No clean twin reports anything. Recall and precision are 1.00 in each mode, stated over the defects that mode exercises and excluding the documented expected misses. These figures describe Erlang's own fixtures and nothing else.
 
@@ -58,3 +58,16 @@ Signup's bar stays 50 ms because the planted margin is twice the bar, 100 ms, an
 The clean twin failed no request in any of the 30 repeats, and its three exports in a step each took the same time. Through 0.3.0 the export step was judged on the share of avatar requests answered late, at 2 exports a second, which asked the clean twin for more than it could finish.
 
 Through 0.2.0 the same row read 114.43 and 121.96 ms on the Mac, under the sizing rule. The verdict was right in every run. The other thin margins are listed in `CHANGELOG.md` under the release's known limits, and in [known limits](known-limits.md).
+
+## Regular expressions
+
+Source: one run on 16 December 2026 on the Mac, Node 26.13.1, timing `RegExp.prototype.test` once per input. These are the figures `blocking-work`'s messages and OVL-13 quote; they are one machine's, and the growth is what matters.
+
+| Pattern | Input | Time |
+| --- | --- | --- |
+| `/^(a+)+$/` (exponential) | 24 `a` and a `!` | 79 ms |
+| `/^(a+)+$/` | 28 `a` and a `!` | 1.3 s |
+| `/\s+$/` (quadratic) | 10,000 spaces and an `x` | 42 ms |
+| `/\s+$/` | 100,000 spaces and an `x` | 4.1 s |
+| `/^\d+\.?\d*$/` (quadratic) | 100,000 digits and an `x` | 3.0 s |
+| `/^(a+b)+$/` (linear) | 100,000 `a` and a `!` | 0.1 ms |

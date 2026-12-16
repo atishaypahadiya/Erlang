@@ -88,4 +88,25 @@ Accessed 15 December 2026.
 | S46 | Prisma. "Configure Prisma Client with PgBouncer (Prisma ORM v7)." https://www.prisma.io/docs/orm/prisma-client/setup-and-configuration/databases-connections/pgbouncer | Checked | `pgbouncer=true`; not recommended with PgBouncer 1.21.0 or later. |
 | S47 | Supabase. "Max client connections reached and other Prisma connection errors." https://supabase.com/docs/guides/database/prisma/prisma-troubleshooting | Checked | `connection_limit=1` in serverless set-ups; `pgbouncer=true` turns off prepared statements. |
 
+## Client load, rendering and regular expressions
+
+Accessed 16 December 2026.
+
+| ID | Source | Status | Notes |
+|---|---|---|---|
+| S48 | V8. "An additional non-backtracking RegExp engine." 11 January 2021. https://v8.dev/blog/non-backtracking-regexp | Checked (a 2021 post; the linear engine it describes is behind flags there, and current defaults were not checked) | Irregexp backtracks and can take exponential time. |
+| S49 | React. "Removing Effect Dependencies." https://react.dev/learn/removing-effect-dependencies | Checked | Objects and functions made during rendering are new each time; unnecessary dependencies and loops. |
+| S50 | React. "useEffect." https://react.dev/reference/react/useEffect | Checked | An effect with no dependency list re-runs after every commit. |
+| S51 | SWR. "API." https://swr.vercel.app/docs/api | Checked (the page shows no library version) | The options and their defaults. |
+| S52 | SWR. "Automatic Revalidation." https://swr.vercel.app/docs/revalidation | Checked | Revalidation on focus; polling is off in hidden tabs by default. |
+| S53 | TanStack Query. "Important Defaults." https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults | Checked (the "latest" docs; no version on the page) | Data is stale at once; refetch on mount, focus and reconnect; three retries. |
+| S54 | TanStack Query. "Query Retries." https://tanstack.com/query/latest/docs/framework/react/guides/query-retries | Checked | The retry count and delay. Not cited by a rule yet. |
+| S55 | MDN. "Page Visibility API." https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API | Checked (last modified 30 December 2025) | What the API is for; timers in background tabs are throttled, not stopped. |
+| S56 | Next.js. "cookies." https://nextjs.org/docs/app/api-reference/functions/cookies | Checked (Next.js 16; updated 23 November 2026) | A cookie read in a layout or page makes the route dynamic without Cache Components. |
+| S57 | Next.js. "headers." https://nextjs.org/docs/app/api-reference/functions/headers | Checked (Next.js 16) | A Request-time API. |
+| S58 | Next.js. "fetch." https://nextjs.org/docs/app/api-reference/functions/fetch | Checked (Next.js 16) | `no-store`, and a lifetime in seconds. |
+| S59 | Next.js. "Caching and Revalidating (Previous Model)." https://nextjs.org/docs/app/guides/caching-without-cache-components | Checked (Next.js 16) | `force-dynamic`, `revalidate`, and uncached fetches making a route dynamic. |
+| S60 | Next.js. "Route Segment Config." https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config | Checked (Next.js 16) | Which exports are removed under Cache Components. |
+| S61 | Next.js. "Caching." https://nextjs.org/docs/app/getting-started/caching | Checked (Next.js 16; updated 15 December 2026) | The Cache Components model. |
+
 Further studies used by the failure model are listed in `research/failure-model.md`.

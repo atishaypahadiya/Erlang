@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Four additions that read what a deployed app's own code does to its capacity, on fixtures which plant 130 defects: the static checks find all 130; the trace finds 65, with 2 documented expected misses and 63 it does not exercise; the load forms find 33, with 1 documented expected miss and 96 they do not exercise.
+
+- **Added: `client-load`.** It reads React code for load nobody asked for: a `useEffect` that calls the API on every render (CLT-01), `setInterval` polling that goes on in hidden tabs (CLT-02), SWR and TanStack Query hooks on their refetch defaults for an endpoint of the project whose handler reads the database (CLT-03), and a WebSocket that reconnects with no jitter (CLT-04).
+- **Added: `dynamic-page`.** For the Next.js App Router without Cache Components: a layout whose request read makes pages under it dynamic that read nothing themselves (RND-01), an uncached fetch on a page that does not read the request (RND-02), and `force-dynamic` or `revalidate = 0` on such a page (RND-03).
+- **Added: `deadline-order`.** A fetch, axios, got or pg timeout at or above the deadline of the request that makes the call: Next.js `maxDuration`, a Node server's `requestTimeout`, Fastify's `requestTimeout`, or `connect-timeout` (TMO-05).
+- **Added: regular expressions in `blocking-work`.** A pattern whose matching time is exponential or quadratic in its input, matched against request input, is a warning (OVL-13). A quadratic pattern is not reported when the input is cut to 10,000 characters or fewer first.
+- **Added: rules.** OVL-13, and two files, `reference/rules/09-client-load.md` (CLT-01 to CLT-04) and `reference/rules/10-rendering.md` (RND-01 to RND-03), with sources S48 to S61. The reference now holds 84 rules in 10 files.
+- **Added: fixtures.** L16 (`client-load`, 7 planted defects), L20 (`dynamic-page`, 5), a deadlines form of L07 (4) and four patterns in L09, each with a clean twin and decoys. They are static only.
+- **Baseline-affecting.** A project gets the new findings where it has such code: React effects and hooks, App Router pages, stated deadlines, and patterns on request input. No existing fingerprint changes.
+- **Contract changes.** `check` gains `client-load`, `dynamic-page` and `deadline-order`. The extension's `blocking` gains `regex`. `rules` can hold CLT and RND ids. Exit codes are unchanged.
+
 ## 0.4.0
 
 Erlang now reads the stack many new apps ship on: supabase-js, row-level security, and functions that run one instance for each request. It adds one check, `rls-cost`, and a supabase-js reader to five checks, on fixtures which plant 110 defects: the static checks find all 110; the trace finds 65, with 2 documented expected misses and 43 it does not exercise; the load forms find 33, with 1 documented expected miss and 76 they do not exercise.
