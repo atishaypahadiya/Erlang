@@ -7,7 +7,9 @@
 //     `t.*`) and can return many rows, in code a request handler reaches.
 //     Not reported: a statement bounded by a key (equality on the primary
 //     key or a unique column) or by LIMIT 1, a count, and a table the owner
-//     names under smallTables.
+//     names under smallTables. A supabase-js select('*'), or select()
+//     with no columns, is read the same way (lib/db.js); single,
+//     maybeSingle, limit(1) and eq on a unique column bound it.
 //   - DAT-08, warning: an Express or Fastify app that serves request
 //     handlers with no compression. Compression is found as the
 //     `compression` middleware (Express), `@fastify/compress` registered
@@ -24,7 +26,7 @@
 // behind, and whether a proxy compresses are judgements.
 
 import { ts, build, position, relOf } from '../lib/program.js';
-import { unwrap, origin, isLib, isGlobal, symbolAt, functionName, declOf } from '../lib/resolve.js';
+import { unwrap, origin, isLib, isGlobal, symbolAt, functionName, declOf, evalObject, lookup } from '../lib/resolve.js';
 import { readSources } from '../lib/sources.js';
 import { perFile } from '../lib/isolate.js';
 import { proxyFiles } from '../lib/proxies.js';
@@ -94,6 +96,24 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
         if (uniqueColumns(table).has(m[1])) { stats.skipped.boundedByKey++; return null; }
       }
     }
+    return { table };
+  }
+
+  // supabase-js: select('*'), or select() with no columns, which means the
+  // same, on a chain that can return many rows.
+  function supabaseStar(d) {
+    if (d.method !== 'select') return null;
+    const cols = unwrap(d.steps[1].args[0]);
+    if (cols && !(ts.isStringLiteralLike(cols) && cols.text.split(',').some((c) => c.trim() === '*'))) return null;
+    stats.selects++;
+    const table = d.model?.toLowerCase() ?? null;
+    if (table && small.has(table)) { stats.skipped.smallTable++; return null; }
+    const after = d.steps.slice(2);
+    const head = lookup(evalObject(cx, d.steps[1].args[1]), 'head');
+    if (!head.absent) return null;
+    const keyed = (x) => { const a = unwrap(x.args[0]); return x.name === 'eq' && a && ts.isStringLiteralLike(a) && uniqueColumns(table).has(a.text); };
+    const one = (x) => x.name === 'limit' && unwrap(x.args[0])?.getText() === '1';
+    if (after.some((x) => x.name === 'single' || x.name === 'maybeSingle' || keyed(x) || one(x))) { stats.skipped.boundedByKey++; return null; }
     return { table };
   }
 
@@ -199,13 +219,13 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
             if (p.k === 'import' && ['@fastify/compress', 'fastify-compress'].includes(p.module)) compressed = true;
           }
           const d = db.dbCall(n);
-          if (d?.db === 'pg' && d.op === 'read') {
-            const star = selectStar(d);
+          if ((d?.db === 'pg' || d?.db === 'supabase-js') && d.op === 'read') {
+            const star = d.db === 'pg' ? selectStar(d) : supabaseStar(d);
             if (star) {
               const reach = H.reach(n);
               if (H.handlers.length && !reach.length) stats.skipped.outsideRequests++;
               else findings.push({ rule: 'DAT-04', kind: 'select-star', node: n, reach, keyParts: [`${fileOf(n)}#${symbolAt(n) ?? '<module>'}`, 'select-star'],
-                message: `${who(n, reach)} selects every column${star.table ? ` of ${star.table}` : ''} (SELECT *) in a statement that can return many rows${reach.length ? `, for ${[...new Set(reach.map((h) => h.label))].join(' and ')}` : ''}. Each column the caller does not use is sent once per row, from the database and in the response (DAT-04).`,
+                message: `${who(n, reach)} selects every column${star.table ? ` of ${star.table}` : ''} (${d.db === 'pg' ? 'SELECT *' : "select('*')"}) in a statement that can return many rows${reach.length ? `, for ${[...new Set(reach.map((h) => h.label))].join(' and ')}` : ''}. Each column the caller does not use is sent once per row, from the database and in the response (DAT-04).`,
                 fix: { kind: 'guided', locations: [{ file: fileOf(n), line: lineOf(n) }], note: SELECT_NOTE } });
             }
           }

@@ -62,7 +62,7 @@ finding/1, Erlang's extension. The erlang object of a finding/1 written by Erlan
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `strength` | "MUST", "SHOULD", "MAY" | yes | From the rule, as written in reference/. |
-| `client` | "fetch", "axios", "got", "node:http", "node:https", "pg", "prisma" | no | The client making the call, found by where it is imported from: for no-timeout the outbound client, for n-plus-one and per-row-writes the database client. |
+| `client` | "fetch", "axios", "got", "node:http", "node:https", "pg", "prisma", "supabase-js" | no | The client making the call, found by where it is imported from: for no-timeout the outbound client, for n-plus-one and per-row-writes the database client. |
 | `unresolved` | "true" | no | The check could not read what decides the finding (options spread from a package, a value computed at run time), so the finding is info, not a defect. |
 | `calls` | integer | no | no-timeout on an instance: how many calls on it set no timeout; each is listed in where.locations after the instance. |
 | `over` | "query result", "request input", "fixed count", "unknown" | no | n-plus-one and per-row-writes: what the list the statement runs once per item of comes from: a query, request input, or a count written in the code above ten (a loop to 1,000). unknown goes with unresolved. |
@@ -75,8 +75,9 @@ finding/1, Erlang's extension. The erlang object of a finding/1 written by Erlan
 | `attempts` | | no | retry-policy: attempts per request, the first try included. |
 | `backoff` | "none", "fixed", "linear", "exponential" | no | retry-policy: how the wait between attempts grows. |
 | `jitter` | boolean | no | retry-policy: whether the wait is randomised. |
-| `table` | string | no | missing-index: the table (or Prisma model) that needs the index. |
-| `index` | array | no | missing-index: the columns (Prisma: fields) of the suggested index, in order. |
+| `table` | string | no | missing-index: the table (or Prisma model) that needs the index. rls-cost: the table the policy is on. |
+| `policy` | string | no | rls-cost: the name of the row-level policy. |
+| `index` | array | no | missing-index: the columns (Prisma: fields) of the suggested index, in order. rls-cost: the same, for a column a policy filters on. |
 | `trace` | object | no | Trace evidence (research/trace-harness.md): counts recorded on seeded data, one request at a time. Counts are exact, so no count varies between runs. Timings (judge timing) carry the timing lock's verdict (lib/timing.js). |
 | `trace.judge` | "statements", "rows", "calls", "bytes", "fields", "pool", "attempts", "hang", "repeat", "memory", "connections", "plans", "timing" | yes | statements: per request, from pg_stat_statements. rows: rows the statements returned. calls: HTTP calls per page view. bytes: a response's bytes as sent. fields: the share of a response's JSON its page never reads. pool: connections checked out of the twin's pool, during an outbound call or after the response. attempts: outbound calls the stub received for one request. hang: whether the response came while the stub never answered. repeat: statements over the same request sent several times in a row. memory: the twin's heap after a full collection, per request served. connections: connections open at the database. plans: the plan PostgreSQL chose (auto_explain). timing: milliseconds, under the timing lock. |
 | `trace.scales` | array | yes | |

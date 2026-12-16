@@ -57,13 +57,17 @@ Response methods that send rows (`SINKS`): `json`, `send`, `jsonp`, `end`, `writ
 
 Source: `checks/pool-sizing.js`.
 
-Rules named in the source: CAP-08, OVL-11.
+Rules named in the source: CAP-08, HST-04, HST-05, HST-06, OVL-11.
 
 Strength: SHOULD.
 
 | Constant | Value | Meaning |
 | --- | --- | --- |
 | `PG_DEFAULT_MAX` | 10 | Connections counted for a pg pool with no max, pg's default. |
+| `SERVERLESS_MAX` | 2 | Connections: on a serverless platform, a pool of more than this in each function instance is reported. |
+| `SERVERLESS_TARGET` | 1 | Connections of the max that an automatic fix writes on a serverless platform. |
+
+Variable names read as the direct connection (`DIRECT_NAMES`): `DIRECT_URL`, `DIRECT_DATABASE_URL`, `NON_POOLING`.
 
 ## `retry-policy` and `retry-budget`
 
@@ -99,6 +103,8 @@ Strength: SHOULD.
 Prisma methods whose where is read (`WHERE_METHODS`): `findMany`, `findFirst`, `findFirstOrThrow`, `count`, `aggregate`, `groupBy`, `updateMany`, `deleteMany`, `updateManyAndReturn`.
 
 Prisma filter operators read (`RANGE`): `equals`, `in`, `gt`, `gte`, `lt`, `lte`.
+
+supabase-js filters read (`SUPABASE_FILTERS`): `eq`, `in`, `gt`, `gte`, `lt`, `lte`.
 
 ## `pool-exhaustion`
 
@@ -186,3 +192,13 @@ Fastify pressure plugins (`PRESSURE`): `@fastify/under-pressure`, `under-pressur
 Busy-check modules (`BUSY`): `toobusy-js`, `overload-protection`.
 
 Status codes counted as a refusal (`REFUSALS`): `503`, `429`.
+
+## `rls-cost`
+
+Source: `checks/rls-cost.js`.
+
+Rules named in the source: HST-01, HST-02, HST-03.
+
+Strength: MUST for HST-01, SHOULD for HST-02, SHOULD for HST-03.
+
+Functions of the auth schema read as the same for every row (`AUTH_FUNCTIONS`): `uid`, `jwt`, `role`, `email`.

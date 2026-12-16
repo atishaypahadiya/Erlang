@@ -1,7 +1,9 @@
-// pool-sizing (CAP-08, OVL-11; fixture L13): connection pools that, across
-// every process a project deploys, can open more connections than the
-// database accepts, and pools made once per request. Static: reads source
-// and deployment files, runs nothing.
+// pool-sizing (CAP-08, OVL-11, HST-04, HST-05, HST-06; fixture L13):
+// connection pools that, across every process a project deploys, can open
+// more connections than the database accepts, pools made once per request,
+// and, where each concurrent request can run in its own instance, pools
+// sized or connected as if one process served them all. Static: reads
+// source, deployment files and example environment files, runs nothing.
 //
 // The total: for each process the deployment files start (lib/deploy.js),
 // how many run (replicas, an HPA's maxReplicas, PM2 instances) times the
@@ -22,6 +24,21 @@
 //     reaches, not kept (no ??=, no module variable): one per request;
 //   - info, unresolved: pools in a deployed process, but the limit or a
 //     count is unknown, or a pooler (PgBouncer) sits in front.
+// On a serverless platform (lib/deploy.js) the instances have no ceiling, so
+// each pool is judged alone, as a warning:
+//   - HST-05: a pool of more than SERVERLESS_MAX connections;
+//   - HST-04: a pool that connects straight to the database, not through a
+//     transaction pooler. The connection is read from the URL the pool is
+//     given: written in the code, or the value an example environment file
+//     (.env.example) gives the variable it reads. Direct means a Supabase
+//     direct host (db.<ref>.supabase.co), Supabase's pooler in session mode
+//     (port 5432), or a variable named for it (DIRECT_URL, ..._NON_POOLING).
+//     A URL Erlang cannot read is not judged.
+// On any platform:
+//   - HST-06, warning: a Prisma client that uses Prisma's own engine (no
+//     driver adapter, Prisma 6 or earlier) through Supabase's transaction
+//     pooler (port 6543) with no pgbouncer=true in the URL: the pooler does
+//     not support the prepared statements the engine sends.
 // A pool in a file no deployed process imports (a seed script, a test
 // helper) is not counted.
 //
@@ -34,7 +51,10 @@ import { unwrap, declOf, evalObject, lookup, symbolAt, origin, isLib } from '../
 import { readSources } from '../lib/sources.js';
 import { perFile } from '../lib/isolate.js';
 import { findHandlers } from '../lib/handlers.js';
-import { deployments, PG_RESERVED } from '../lib/deploy.js';
+import { deployments, envExamples, connectionOf, PG_RESERVED } from '../lib/deploy.js';
+import { prismaFacts } from '../lib/db.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { finding, fingerprint } from '../core/finding.js';
 import { replaceNode, insertProperty } from '../lib/fix.js';
 
@@ -42,6 +62,9 @@ export const CHECK = 'pool-sizing';
 const RULES = ['CAP-08', 'OVL-11'];
 const STRENGTH = 'SHOULD';
 const PG_DEFAULT_MAX = 10;
+export const SERVERLESS_MAX = 2;
+const SERVERLESS_TARGET = 1;
+export const DIRECT_NAMES = ['DIRECT_URL', 'DIRECT_DATABASE_URL', 'NON_POOLING'];
 
 export function run(root, { handlers: brief = [], database = null } = {}) {
   const { files, gaps } = readSources(root);
@@ -50,6 +73,20 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
   const H = findHandlers(cx, rels, gaps, brief);
   const { platforms, notes } = deployments(root, cx, files, gaps);
   const findings = [];
+  const env = envExamples(root, gaps);
+  const prisma = prismaFacts(root, gaps);
+  const prismaMajor = Number(String(prisma.version).match(/(\d+)/)?.[1] ?? NaN);
+  // The variable schema.prisma's datasource reads its URL from.
+  const prismaUrlName = (() => {
+    for (const rel of ['prisma/schema.prisma', 'schema.prisma']) {
+      const abs = join(root, rel);
+      if (!existsSync(abs)) continue;
+      let name = null;
+      perFile(gaps, rel, () => { name = readFileSync(abs, 'utf8').match(/^\s*url\s*=\s*env\(\s*"(\w+)"\s*\)/m)?.[1] ?? null; });
+      if (name) return name;
+    }
+    return 'DATABASE_URL';
+  })();
 
   // ---- Every pool and client made in the source ----
 
@@ -91,6 +128,8 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
       const a = !adapter.absent && !adapter.open ? madeAt(adapter.value) : null;
       if (a) return sizeOf(a);
       if (!adapter.absent) return { at: m, max: null, why: 'a Prisma client whose adapter Erlang cannot read' };
+      const limit = Number(sourceOf(m)?.connection?.flags.get('connection_limit'));
+      if (Number.isInteger(limit) && limit > 0) return { at: m, max: limit, why: `Prisma's own pool, connection_limit ${limit} in its URL` };
       return { at: m, max: null, why: "Prisma's own pool, num_physical_cpus × 2 + 1 unless the URL sets connection_limit" };
     }
     if (m.kind === 'PrismaPg') {
@@ -106,6 +145,37 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
     const v = numberOf(max.value);
     return v === null ? { at: m, max: null, why: `${m.kind} max ${max.value.getText()}, not a number Erlang can read`, value: max.value }
       : { at: m, max: v, why: `${m.kind} max ${v}`, value: max.value, literal: ts.isNumericLiteral(unwrap(max.value)) };
+  }
+  // Where a construction connects: { name? (the environment variable),
+  // connection? (lib/deploy.js, connectionOf), at? ({ file, line } of the URL
+  // in an example environment file), engine? (Prisma's own) }, or null.
+  function sourceOf(m) {
+    const fromValue = (v) => {
+      v = unwrap(v);
+      if (!v) return null;
+      if (ts.isStringLiteralLike(v)) { const c = connectionOf(v.text); return c ? { connection: c } : null; }
+      const name = ts.isPropertyAccessExpression(v) && /^process\.env$/.test(v.expression.getText()) ? v.name.text
+        : ts.isElementAccessExpression(v) && /^process\.env$/.test(v.expression.getText()) && ts.isStringLiteralLike(v.argumentExpression) ? v.argumentExpression.text : null;
+      if (name) return fromName(name);
+      if (ts.isNonNullExpression(v) || ts.isAsExpression(v)) return fromValue(v.expression);
+      if (ts.isBinaryExpression(v) && [ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken].includes(v.operatorToken.kind)) return fromValue(v.left);
+      if (ts.isIdentifier(v)) { const d = declOf(cx, v)?.decl; if (d && ts.isVariableDeclaration(d) && d.initializer && (d.parent.flags & ts.NodeFlags.Const)) return fromValue(d.initializer); }
+      return null;
+    };
+    const fromName = (name) => { const e = env.get(name); const c = e ? connectionOf(e.value) : null; return { name, ...(c ? { connection: c, at: { file: e.file, line: e.line } } : {}) }; };
+    if (m.kind === 'PrismaClient') {
+      const opts = evalObject(cx, m.node.arguments?.[0]);
+      const adapter = lookup(opts, 'adapter');
+      const a = !adapter.absent && !adapter.open ? madeAt(adapter.value) : null;
+      if (a) return sourceOf(a);
+      if (!adapter.absent) return null;
+      const url = lookup(opts, 'datasourceUrl');
+      const src = !url.absent && !url.open ? fromValue(url.value) : fromName(prismaUrlName);
+      return src ? { ...src, engine: true } : null;
+    }
+    if (m.kind === 'PrismaPg') { const inner = madeAt(m.node.arguments?.[0]); if (inner) return sourceOf(inner); }
+    const cs = lookup(evalObject(cx, unwrap(m.node.arguments?.[0])), 'connectionString');
+    return cs.absent || cs.open ? null : fromValue(cs.value);
   }
   function numberOf(e, depth = 0) {
     e = unwrap(e);
@@ -226,8 +296,53 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
       continue;
     }
     if (db?.limit != null && !unknowns.length && withPools.every((p) => p.count !== null) && !serverless) continue; // fits
-    const why = serverless ? `on ${pf.file}, each concurrent invocation can run its own instance, so ${floor} connection(s) per instance has no ceiling; size it at 1 to 2 and put a pooler in front (PgBouncer, or the platform's)`
-      : db?.pooler ? `${db.why}, so the database's own limit is not what these pools meet; compare ${floor} with the pooler's client limit`
+    if (serverless) {
+      const instances = withPools.find((p) => p.unbounded);
+      for (const e of per.values()) {
+        const s = e.size;
+        const at = locationOf(s.at.node);
+        const client = s.at.kind.startsWith('Prisma') ? 'prisma' : 'pg';
+        if (s.max === null) {
+          findings.push({
+            severity: 'info',
+            message: `${nameOf(s.at)} runs in every function instance of ${pf.file} (${instances.countWhy}), and how many connections it opens is unknown: ${s.why}. Size it at ${SERVERLESS_TARGET} to ${SERVERLESS_MAX} and put a transaction pooler in front (HST-05).`,
+            locations: [at],
+            fix: { kind: 'guided', locations: [{ file: at.file, line: at.line }], note: `Set the pool's size where Erlang can read it, at ${SERVERLESS_TARGET} to ${SERVERLESS_MAX} connections an instance.` },
+            keyParts: [key(at), pf.platform, 'unknown'],
+            extension: { strength: STRENGTH, client, connections: 1, unresolved: true },
+          });
+        } else if (s.max > SERVERLESS_MAX) {
+          const edit = maxEdit(s, SERVERLESS_TARGET);
+          findings.push({
+            severity: 'warning', rules: ['HST-05'],
+            message: `${nameOf(s.at)} holds up to ${s.max} connections (${s.why}) in every function instance of ${pf.file}: ${instances.countWhy}, so the connections grow with concurrent requests, ${s.max} at a time, with no ceiling, until the database or its pooler refuses them (HST-05).`,
+            locations: [at],
+            fix: edit ? { kind: 'auto', edits: [edit], note: `max ${SERVERLESS_TARGET}: an instance serves one request at a time, so it uses one connection. Connect through a transaction pooler, which shares the database's connections between the instances.` }
+              : { kind: 'guided', locations: [{ file: at.file, line: at.line }], note: `Size the pool at ${SERVERLESS_TARGET} to ${SERVERLESS_MAX} connections an instance, and connect through a transaction pooler.` },
+            keyParts: [key(at), pf.platform, 'per-instance'],
+            extension: { strength: 'MUST', client, connections: s.max },
+          });
+        }
+        const src = sourceOf(s.at);
+        const named = src?.name && DIRECT_NAMES.some((n) => src.name.toUpperCase().includes(n)) ? src.name : null;
+        const mode = src?.connection?.supabase;
+        if (named || mode === 'direct' || mode === 'session') {
+          const how = named && !mode ? `it reads its URL from ${named}, the variable for the direct connection`
+            : `${src.name ? `${src.name} is` : 'its URL is'} ${mode === 'direct' ? `Supabase's direct connection (${src.connection.host}, port ${src.connection.port})` : `Supabase's pooler in session mode (port ${src.connection.port}), which keeps one database connection for each client`}${src.at ? `, in ${src.at.file}` : ''}`;
+          const places = [{ file: at.file, line: at.line }, ...(src.at ? [src.at] : [])];
+          findings.push({
+            severity: 'warning', rules: ['HST-04'],
+            message: `${nameOf(s.at)} connects straight to the database from every function instance of ${pf.file}: ${how}. Each instance then holds database connections of its own, and the database accepts a fixed number (HST-04).`,
+            locations: [at, ...(src.at ? [{ file: src.at.file, line: src.at.line, column: 1 }] : [])],
+            fix: { kind: 'guided', locations: places, note: 'Connect through the transaction pooler (on Supabase, the pooler host on port 6543), and keep the direct URL for migrations only.' },
+            keyParts: [key(at), pf.platform, 'direct'],
+            extension: { strength: 'MUST', client },
+          });
+        }
+      }
+      continue;
+    }
+    const why = db?.pooler ? `${db.why}, so the database's own limit is not what these pools meet; compare ${floor} with the pooler's client limit`
       : db?.limit == null ? `the database's max_connections is not in the repository; name it in erlang.config.json as database.maxConnections${db?.why ? ` (${db.why})` : ''}`
       : `unknown: ${[...withPools.filter((p) => p.count === null).map((p) => `${p.label}, ${p.countWhy}`), ...unknowns].join('; ')}`;
     findings.push({
@@ -238,6 +353,25 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
       keyParts: [key(loc), pf.platform, 'unknown'],
       extension: { strength: STRENGTH, client: biggest.size.at.kind.startsWith('Prisma') ? 'prisma' : 'pg', connections: floor, unresolved: true, ...(db?.limit != null ? { limit: db.limit } : {}) },
     });
+  }
+
+  // ---- Prisma's engine through a transaction pooler ----
+
+  if (!(prismaMajor >= 7)) {
+    for (const o of kept.filter((x) => x.kind === 'PrismaClient')) {
+      const src = sourceOf(o);
+      if (!src?.engine || src.connection?.supabase !== 'transaction' || src.connection.flags.get('pgbouncer') === 'true') continue;
+      const at = locationOf(o.node);
+      const where = src.at ?? { file: at.file, line: at.line };
+      findings.push({
+        severity: 'warning', rules: ['HST-06'],
+        message: `${nameOf(o)} reaches PostgreSQL through Supabase's transaction pooler (${src.name ?? 'its URL'}, port ${src.connection.port}${src.at ? `, in ${src.at.file}` : ''}) with no pgbouncer=true in the URL. Prisma's engine sends prepared statements, which the pooler does not support in transaction mode, so queries fail with "prepared statement already exists" once connections are shared (HST-06).`,
+        locations: [{ file: where.file, line: where.line, column: 1, ...(src.name ? { symbol: src.name } : {}) }],
+        fix: { kind: 'guided', locations: [where], note: 'Append pgbouncer=true to the URL (?pgbouncer=true, or &pgbouncer=true after other flags), here and wherever the deployment sets the variable.' },
+        keyParts: [key(at), 'prepared-statements'],
+        extension: { strength: 'MUST', client: 'prisma' },
+      });
+    }
   }
 
   // ---- Helpers ----
@@ -319,7 +453,7 @@ export function run(root, { handlers: brief = [], database = null } = {}) {
       fingerprint: n === 1 ? base : `${base}|${n}`,
       message: f.message,
       detection: ['static', 'config'],
-      rules: RULES,
+      rules: f.rules ?? RULES,
       where: { locations: f.locations },
       extension: { ...f.extension, fix: f.fix },
     });

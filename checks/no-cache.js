@@ -166,7 +166,7 @@ export function run(root, { handlers: brief = [] } = {}) {
   for (const rel of rels) {
     perFile(gaps, rel, () => {
       const visit = (n) => {
-        if (ts.isCallExpression(n)) { const d = db.dbCall(n); if (d && d.op === 'read') reads.push(d); }
+        if (ts.isCallExpression(n)) { const d = db.dbCall(n); if (d && d.op === 'read' && d.db !== 'supabase-js') reads.push(d); }
         ts.forEachChild(n, visit);
       };
       visit(cx.sourceFile(rel));

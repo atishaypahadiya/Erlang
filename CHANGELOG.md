@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0
+
+Erlang now reads the stack many new apps ship on: supabase-js, row-level security, and functions that run one instance for each request. It adds one check, `rls-cost`, and a supabase-js reader to five checks, on fixtures which plant 110 defects: the static checks find all 110; the trace finds 65, with 2 documented expected misses and 43 it does not exercise; the load forms find 33, with 1 documented expected miss and 76 they do not exercise.
+
+- **Added: supabase-js.** `n-plus-one`, `per-row-writes`, `unbounded-query`, `missing-index` and `oversized-payload` read `client.from('table')` chains and `client.rpc()`: a call per item, a select with no `limit`, `range` or `single`, a page size the client sets, `select('*')` on a list, and filters and sorts on columns the SQL migrations do not index. The client is found from `createClient`, `createServerClient` and `createBrowserClient`, directly or through a project function.
+- **Added: `rls-cost`.** It reads `CREATE`, `ALTER` and `DROP POLICY` from the SQL files and reports a policy that calls `auth.uid()`, `auth.jwt()`, `auth.role()` or `auth.email()` bare (HST-01), filters on a column with no index (HST-02), or runs a subquery that names the row's own column (HST-03). The first two are fixed by a new migration.
+- **Added: serverless connections in `pool-sizing`.** Where each concurrent request can run in its own function instance, a pool of more than 2 connections is a warning with its `max` set to 1 (HST-05), and so is a pool that connects straight to the database: a Supabase direct host, Supabase's pooler in session mode, or a variable named for the direct connection (HST-04). On any platform, Prisma 6 or earlier through Supabase's transaction pooler with no `pgbouncer=true` is a warning (HST-06). URLs are read from the code and from example environment files such as `.env.example`, never from `.env`.
+- **Added: Next.js with no deployment file is read as serverless.** A project that depends on `next`, with no Compose, Kubernetes, fly, serverless or Docker file, has its route handlers counted as functions.
+- **Added: rules.** `reference/rules/08-hosted-platforms.md` holds HST-01 to HST-06, with their sources in `reference/SOURCES.md` (S42 to S47). The reference now holds 76 rules in 8 files.
+- **Added: fixtures.** L14 (supabase-js, 10 planted defects), L15 (`rls-cost`, 9) and a serverless form of L13 (5), each with a clean twin and decoys. They are static only: no trace or load form.
+- **Changed: imports through `@/` and `~/`.** Every check now follows these aliases to a file at the project's root or under `src/`, so helpers imported that way are read. A project's own `tsconfig` paths are still not read.
+- **Changed: request input through `new URL(request.url)`.** A value read from `new URL(...)` or `new URLSearchParams(...)` made from the request counts as request input, so a page size taken from a query string in a Next.js handler is reported.
+- **Changed: rows used through an object shorthand.** `unbounded-query` follows rows into `Response.json({ rows })` as it does into `Response.json({ rows: rows })`, and it no longer treats a total computed from the rows and stored in a variable as the rows themselves.
+- **Baseline-affecting.**
+  - On a serverless platform, a pool of more than 2 connections used to give one info per platform ("no ceiling"); it now gives a warning per pool, with a new fingerprint. A pool of 1 or 2 gives nothing where it gave that info. A pool whose size cannot be read still gives an info, with a new fingerprint and message.
+  - A Next.js project with no deployment file can now get `pool-sizing` findings where it had none.
+  - A project that imports through `@/` or `~/`, or that reads page sizes from `new URL(request.url)`, can get findings in code Erlang could not follow before.
+  - `unbounded-query`: rows sent through an object shorthand are now an error where they were a warning; a total stored in a variable and then sent is now a warning where it was an error.
+  - A project that uses supabase-js, or has row-level policies in its SQL files, gets the new findings. No existing fingerprint of a `pg` or Prisma finding changes.
+- **Contract changes.** `check` gains `rls-cost`. The `erlang` extension's `client` gains `supabase-js`, and it gains a `policy` field, set by `rls-cost`. `rules` can now hold HST ids. Exit codes are unchanged. `core/` stays at Kerckhoffs 0.4.1.
+
 ## 0.3.1
 
 `erlang <dir>` reports the same findings as 0.3.0, with the same fingerprints, severities and exit codes. The changes are in the load harness, in L09's load form and in the documents.

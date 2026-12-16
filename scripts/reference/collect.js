@@ -29,6 +29,8 @@ export const THRESHOLDS = {
   },
   'checks/pool-sizing.js': {
     PG_DEFAULT_MAX: "Connections counted for a pg pool with no max, pg's default.",
+    SERVERLESS_MAX: 'Connections: on a serverless platform, a pool of more than this in each function instance is reported.',
+    SERVERLESS_TARGET: 'Connections of the max that an automatic fix writes on a serverless platform.',
   },
   'checks/retry-policy.js': {
     CAP_MS: 'Milliseconds of the backoff cap that a fix writes.',
@@ -65,7 +67,9 @@ const RECOGNISED = {
   'checks/per-item.js': { NESTED_WRITES: 'Prisma nested writes' },
   'checks/unbounded-query.js': { SINKS: 'Response methods that send rows' },
   'checks/retry-policy.js': { OUTBOUND: 'Outbound clients', SLEEP_MODULES: 'Sleep modules', GOT_RETRY_METHODS: "got's retried methods", THROWS_ON_STATUS: 'Clients that throw on an error status' },
-  'checks/missing-index.js': { WHERE_METHODS: 'Prisma methods whose where is read', RANGE: 'Prisma filter operators read' },
+  'checks/pool-sizing.js': { DIRECT_NAMES: 'Variable names read as the direct connection' },
+  'checks/missing-index.js': { WHERE_METHODS: 'Prisma methods whose where is read', RANGE: 'Prisma filter operators read', SUPABASE_FILTERS: 'supabase-js filters read' },
+  'checks/rls-cost.js': { AUTH_FUNCTIONS: 'Functions of the auth schema read as the same for every row' },
   'checks/blocking-work.js': { CHILD: 'child_process synchronous calls', BCRYPTJS: 'bcryptjs functions' },
   'checks/oversized-payload.js': { CALL_METHODS: 'Client methods counted as a call to a service' },
   'checks/memory-growth.js': { REMOVERS: 'Methods counted as removing' },
@@ -102,7 +106,7 @@ function constants(ts, sf) {
   return out;
 }
 
-const RULE_ID = /\b(?:TMO|DAT|STB|CAP|OVL|RTY|MEA)-\d{2}\b/g;
+const RULE_ID = /\b(?:TMO|DAT|STB|CAP|OVL|RTY|MEA|HST)-\d{2}\b/g;
 const uniq = (xs) => [...new Set(xs)];
 
 function commands(ts, read) {

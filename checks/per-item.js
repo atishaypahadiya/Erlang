@@ -11,6 +11,9 @@
 //   pg      .query(...) on a pg Pool or Client, or on what pool.connect()
 //           gives. The statement's first word says read or write; one built
 //           at run time gives info.
+//   supabase-js  a chain from client.from('table') or client.rpc('fn')
+//           (lib/db.js): each is an HTTP request, so one per item is a
+//           request per item. rpc counts as a read.
 //
 // Once per item: inside a for...of, for...in or for loop, or a callback of
 // map, forEach, flatMap and the other array methods; directly, or through
@@ -65,7 +68,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     files: files.size,
     handlers: H.handlers.length,
     prisma: { version: prisma.version, from: prisma.from, batching: prisma.batching },
-    calls: { prisma: 0, pg: 0 },
+    calls: { prisma: 0, pg: 0, 'supabase-js': 0 },
     perItem: 0,
     skipped: { batched: 0, fixedList: 0, outsideRequests: 0 },
     notes: H.notes,
@@ -204,6 +207,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     const per = d.op === 'write' ? 'statement per row' : 'query per item';
     const so = endpoints.length ? `, so ${endpoints.join(' and ')} sends one ${per}` : `, one ${per}`;
     const why = d.db === 'pg' ? 'pg sends each statement on its own.'
+      : d.db === 'supabase-js' ? 'supabase-js sends each call as an HTTP request of its own to the project\'s API.'
       : d.op === 'write' ? 'Prisma sends every write on its own, even in Promise.all or a batch $transaction.'
         : batchable && !prisma.batching ? `Prisma ${prisma.version} does not batch findUnique.`
           : batchable ? 'Awaited one at a time, the calls cannot be batched.'
@@ -233,7 +237,12 @@ export function run(root, { handlers: brief = [] } = {}) {
     if (auto) return auto;
     const nodes = [...chain, ...(size.kind === 'query' && size.node ? [size.node] : [])];
     let note;
-    if (check === 'per-row-writes') {
+    if (d.db === 'supabase-js') {
+      note = check === 'per-row-writes'
+        ? 'Write the rows in one call: insert or upsert takes an array of rows; when every row gets the same change, one update or delete with .in(\'id\', ids); for a change that differs per row, one upsert of the changed rows or one rpc that takes them all.'
+        : d.method === 'rpc' ? 'Call the function once with the whole list (an array argument), and match the results back by key.'
+          : 'Read the related rows in one call: embed the relation in the select the list comes from (select(\'*, customer:customers(*)\')), or one select with .in(\'id\', ids) over the ids, matched back by id.';
+    } else if (check === 'per-row-writes') {
       note = d.db === 'pg'
         ? 'Write the rows in one statement: INSERT ... SELECT * FROM unnest($1::type[], $2::type[]) or a multi-row VALUES list; for a change that differs per row, UPDATE ... FROM unnest(...) AS v(...) WHERE ... = v.key.'
         : 'Write the rows in one statement: createMany (createManyAndReturn for the rows back) for inserts, updateMany or deleteMany when every row gets the same change; for a change that differs per row, one UPDATE ... FROM unnest(...) through $executeRaw. A batch $transaction still sends one statement per row.';

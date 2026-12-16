@@ -8,6 +8,10 @@
 //     ORDER BY's first column when the query has a LIMIT and no filter.
 //   Prisma: where fields (equality, equals, in, gt/gte/lt/lte; AND), and
 //     orderBy's first field with take and no filter.
+//   supabase-js (lib/db.js): the columns of eq, in, gt, gte, lt and lte
+//     after a select, update or delete, and order's column with a limit or
+//     range and no filter, against the tables the SQL files declare. A
+//     chain with or() or not() is not judged.
 // The indexes, from lib/schema.js: primary keys, unique constraints and
 // CREATE INDEX in the SQL files; @id, @unique, @@id, @@unique and @@index in
 // schema.prisma. An index serves a column it starts with.
@@ -44,6 +48,7 @@ const RULES = ['DAT-03'];
 const STRENGTH = 'SHOULD';
 const WHERE_METHODS = new Set(['findMany', 'findFirst', 'findFirstOrThrow', 'count', 'aggregate', 'groupBy', 'updateMany', 'deleteMany', 'updateManyAndReturn']);
 const RANGE = new Set(['equals', 'in', 'gt', 'gte', 'lt', 'lte']);
+const SUPABASE_FILTERS = new Set(['eq', 'in', 'gt', 'gte', 'lt', 'lte']);
 const END_OF_WHERE = /\b(order\s+by|group\s+by|limit|offset|for\s+update|for\s+share|returning|window|having)\b/;
 
 export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
@@ -71,7 +76,7 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
   }
 
   function query(d) {
-    const needs = d.db === 'prisma' && d.model ? prismaNeeds(d) : sqlNeeds(d);
+    const needs = d.db === 'supabase-js' ? supabaseNeeds(d) : d.db === 'prisma' && d.model ? prismaNeeds(d) : sqlNeeds(d);
     if (needs === null) { stats.skipped.unreadable++; return; }
     if (!needs.length) return;
     stats.queries++;
@@ -90,6 +95,23 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
     const key = `${t.kind}:${t.name}.${col}`;
     if (!groups.has(key)) groups.set(key, { table: t, col, uses: [], fk: null });
     return groups.get(key);
+  }
+
+  // supabase-js: the filters and the sort chained after the call.
+  function supabaseNeeds(d) {
+    if (!['select', 'update', 'delete'].includes(d.method)) return [];
+    const t = d.model ? schema.sql.get(d.model.toLowerCase()) : null;
+    if (!t) { stats.skipped.unknownTable++; return []; }
+    const after = d.steps.slice(2);
+    if (after.some((x) => x.name === 'or' || x.name === 'not')) return [];
+    const column = (x) => { const a = unwrap(x.args[0]); const c = a && ts.isStringLiteralLike(a) ? a.text.toLowerCase() : null; return c && t.columns.has(c) && !t.columns.get(c).low ? c : null; };
+    const filters = [...new Set(after.filter((x) => SUPABASE_FILTERS.has(x.name)).map(column).filter(Boolean))];
+    const sorted = after.find((x) => x.name === 'order');
+    const order = sorted ? column(sorted) : null;
+    const paged = after.some((x) => x.name === 'limit' || x.name === 'range');
+    if (filters.length) return [{ table: t, any: filters, how: 'filter', suggest: order && paged && !filters.includes(order) ? [filters[0], order] : [filters[0]] }];
+    if (order && paged) return [{ table: t, any: [order], how: 'order', suggest: [order] }];
+    return [];
   }
 
   // Prisma: { table, any, suggest, how } per model the call reads by.
@@ -282,7 +304,7 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
     findings.push({
       severity: unsure ? 'info' : 'warning', message, locations: locs, endpoints: eps,
       keyParts: [t.kind, t.name, g.col],
-      extension: { strength: STRENGTH, client: t.kind === 'prisma' ? 'prisma' : 'pg', table: tableName, index: cols, ...(unsure ? { unresolved: true } : {}), fix: fixFor(t, cols) },
+      extension: { strength: STRENGTH, client: t.kind === 'prisma' ? 'prisma' : uses.some((u) => u.db === 'supabase-js') ? 'supabase-js' : 'pg', table: tableName, index: cols, ...(unsure ? { unresolved: true } : {}), fix: fixFor(t, cols) },
     });
   }
 

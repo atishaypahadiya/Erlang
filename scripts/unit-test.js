@@ -1125,7 +1125,28 @@ console.log('\npool-sizing: deployments, limits and lifetimes');
   expectFindings('  the limit named in erlang.config.json: 3 × 10 within 97, nothing', { 'src/db.js': pg('max: 10'), 'src/server.js': server, 'k8s/api.yaml': k8s(3), 'erlang.config.json': JSON.stringify({ database: { maxConnections: 100 } }) }, [], PS);
   expectFindings('Helm-templated replicas are unknown: info', { 'src/db.js': pg('max: 10'), 'src/server.js': server, 'k8s/api.yaml': k8s('"{{ .Values.replicas }}"'), 'erlang.config.json': JSON.stringify({ database: { maxConnections: 100 } }) }, [['info', 'src/db.js', 2, 'guided']], PS);
   expectFindings('A pool from a max Erlang cannot read (an env variable): info', { 'src/db.js': pg('max: Number(process.env.PG_MAX)'), 'src/server.js': server, 'docker-compose.yml': compose('    command: node src/server.js\n') }, [['info', 'src/db.js', 2, 'guided']], PS);
-  expectFindings('vercel.json: instances unbounded, info', { 'src/db.js': pg('max: 5'), 'src/server.js': server, 'vercel.json': '{}' }, [['info', 'src/db.js', 2, 'guided']], PS);
+  expectFindings('vercel.json: a pool of 5 in every instance: warning, max set to 1', { 'src/db.js': pg('max: 5'), 'src/server.js': server, 'vercel.json': '{}' }, [['warning', 'src/db.js', 2, 'auto']], PS);
+  expectAutoFixHolds('  max: 1 holds', { 'src/db.js': pg('max: 5'), 'src/server.js': server, 'vercel.json': '{}' }, PS);
+  expectFindings('  a pool with no max (pg default 10): warning, max inserted', { 'src/db.js': pg('connectionString: process.env.DATABASE_URL'), 'src/server.js': server, 'vercel.json': '{}' }, [['warning', 'src/db.js', 2, 'auto']], PS);
+  expectFindings('  a pool of 2: nothing', { 'src/db.js': pg('max: 2'), 'src/server.js': server, 'vercel.json': '{}' }, [], PS);
+  expectFindings('  a max Erlang cannot read: info', { 'src/db.js': pg('max: Number(process.env.PG_MAX)'), 'src/server.js': server, 'vercel.json': '{}' }, [['info', 'src/db.js', 2, 'guided']], PS);
+  const route = "import { pool } from '../../../src/db.js';\nexport async function GET() { return Response.json((await pool.query('select 1')).rows); }\n";
+  const next = JSON.stringify({ dependencies: { next: '16.5.2', pg: '8.23.1' } });
+  expectFindings('A Next.js app with no deployment file is read as serverless: warning', { 'src/db.js': pg('max: 10'), 'app/api/x/route.js': route, 'package.json': next }, [['warning', 'src/db.js', 2, 'auto']], PS);
+  expectFindings('  with a Dockerfile beside it: not serverless, nothing to count', { 'src/db.js': pg('max: 10'), 'app/api/x/route.js': route, 'package.json': next, 'Dockerfile': 'FROM node:22\n' }, [], PS);
+  expectFindings('  a pool of 1 on DIRECT_URL: warning, the direct connection', { 'src/db.js': pg('connectionString: process.env.DIRECT_URL, max: 1'), 'app/api/x/route.js': route, 'package.json': next }, [['warning', 'src/db.js', 2, 'guided']], PS);
+  expectFindings('  a pool of 1 on a URL the example file gives as Supabase\'s direct host: warning', { 'src/db.js': pg('connectionString: process.env.DATABASE_URL, max: 1'), 'app/api/x/route.js': route, 'package.json': next, '.env.example': 'DATABASE_URL="postgresql://postgres:[YOUR-PASSWORD]@db.abcdefghijklmnopqrst.supabase.co:5432/postgres"\n' }, [['warning', 'src/db.js', 2, 'guided']], PS);
+  expectFindings('  the pooler in session mode (port 5432): warning', { 'src/db.js': pg('connectionString: process.env.DATABASE_URL, max: 1'), 'app/api/x/route.js': route, 'package.json': next, '.env.example': 'DATABASE_URL=postgresql://postgres.ref:[YOUR-PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:5432/postgres\n' }, [['warning', 'src/db.js', 2, 'guided']], PS);
+  expectFindings('  the transaction pooler (port 6543): nothing', { 'src/db.js': pg('connectionString: process.env.DATABASE_URL, max: 1'), 'app/api/x/route.js': route, 'package.json': next, '.env.example': 'DATABASE_URL=postgresql://postgres.ref:[YOUR-PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:6543/postgres\n' }, [], PS);
+  expectFindings('  a URL Erlang cannot read: not judged', { 'src/db.js': pg('connectionString: process.env.DATABASE_URL, max: 1'), 'app/api/x/route.js': route, 'package.json': next }, [], PS);
+  const prismaDb = "import { PrismaClient } from '@prisma/client';\nexport const prisma = new PrismaClient();\n";
+  const prismaRoute = "import { prisma } from '../../../src/db.js';\nexport async function GET() { return Response.json(await prisma.user.findMany({ take: 10 })); }\n";
+  const schemaPrisma = 'datasource db {\n  provider = "postgresql"\n  url = env("DATABASE_URL")\n}\nmodel User {\n  id Int @id\n}\n';
+  const pooled = (flags) => `DATABASE_URL="postgresql://postgres.ref:[YOUR-PASSWORD]@aws-0-eu-west-1.pooler.supabase.com:6543/postgres${flags}"\n`;
+  const prisma6 = JSON.stringify({ dependencies: { next: '16.5.2', '@prisma/client': '6.19.3' } });
+  expectFindings('Prisma 6 through the transaction pooler with no pgbouncer=true: warning, in the example file', { 'src/db.js': prismaDb, 'app/api/x/route.js': prismaRoute, 'package.json': prisma6, 'prisma/schema.prisma': schemaPrisma, '.env.example': pooled('?connection_limit=1') }, [['warning', '.env.example', 1, 'guided']], PS);
+  expectFindings('  with pgbouncer=true: nothing', { 'src/db.js': prismaDb, 'app/api/x/route.js': prismaRoute, 'package.json': prisma6, 'prisma/schema.prisma': schemaPrisma, '.env.example': pooled('?pgbouncer=true&connection_limit=1') }, [], PS);
+  expectFindings('  Prisma 7 does not use the engine: only its unknown pool, info', { 'src/db.js': prismaDb, 'app/api/x/route.js': prismaRoute, 'package.json': JSON.stringify({ dependencies: { next: '16.5.2', '@prisma/client': '7.10.1' } }), 'prisma/schema.prisma': schemaPrisma, '.env.example': pooled('') }, [['info', 'src/db.js', 2, 'guided']], PS);
   expectFindings('No deployment file: nothing to count', { 'src/db.js': pg('max: 500'), 'src/server.js': server }, [], PS);
   const handler = (body) => `import Fastify from 'fastify';\nimport pg from 'pg';\nconst app = Fastify();\nlet cached;\n${body}\napp.listen({ port: 3000 });\n`;
   expectFindings('A pool kept in a module variable on first use (if (!x) x = ...) is not per request', { 'src/server.js': handler("app.get('/x', async function x() {\n  if (!cached) cached = new pg.Pool({ max: 2 });\n  return (await cached.query('select 1')).rows;\n});") }, [], PS);
@@ -1164,6 +1185,43 @@ console.log('\nretry-policy: libraries and loops');
   expectFindings('A retry loop around a project function that calls fetch is a retry', { 'app.js': lp("import { setTimeout as sleep } from 'node:timers/promises';\nasync function up() { const r = await fetch('http://up.test/a', { signal: AbortSignal.timeout(2000) }); if (r.status >= 400 && r.status < 500) throw Object.assign(new Error('4xx'), { status: r.status }); if (!r.ok) throw new Error('5xx'); return r.json(); }", "  for (let attempt = 0; attempt < 3; attempt++) {\n    try {\n      return await up();\n    } catch (err) {\n      if (err.status) throw err;\n      await sleep(250);\n    }\n  }") }, [['error', 'app.js', 7, 'auto']], RP);
   expectFindings('A retry loop around a database query is not judged (outbound HTTP only)', { 'app.js': fastify("import pg from 'pg';\nconst pool = new pg.Pool();", "app.get('/x', async function x() {\n  for (let attempt = 0; attempt < 3; attempt++) {\n    try {\n      return (await pool.query('select 1')).rows;\n    } catch {}\n  }\n});") }, [], RP);
   expectFindings('No handler found: info', { 'job.js': "import axios from 'axios';\nexport async function job() {\n  while (true) {\n    try {\n      return (await axios.get('http://up.test/a', { timeout: 2000 })).data;\n    } catch (err) {\n      if (err.response?.status < 500) throw err;\n    }\n  }\n}\n" }, [['info', 'job.js', 3, 'guided'], ['info', 'job.js', 3, 'guided']], RP);
+}
+
+console.log('\nrls-cost: policies read from the SQL files');
+{
+  const RC = ['rls-cost'];
+  const tables = 'create table todos (id uuid primary key, user_id uuid not null, team_id uuid, done boolean);\ncreate table members (team_id uuid, user_id uuid);\n';
+  const idx = 'create index todos_user_id_idx on todos (user_id);\n';
+  const m = (sql) => ({ 'supabase/migrations/001_init.sql': sql });
+  expectFindings('auth.uid() bare in USING: warning, a new migration', m(`${tables}${idx}create policy own on todos using (auth.uid() = user_id);\n`), [['warning', 'supabase/migrations/001_init.sql', 4, 'auto']], RC);
+  expectAutoFixHolds('  the ALTER POLICY it writes holds', m(`${tables}${idx}create policy own on todos using (auth.uid() = user_id);\n`), RC);
+  expectFindings('  in a migration that is not numbered: guided', { 'schema.sql': `${tables}${idx}create policy own on todos using (auth.uid() = user_id);\n` }, [['warning', 'schema.sql', 4, 'guided']], RC);
+  expectFindings('  wrapped in a scalar subquery: nothing', m(`${tables}${idx}create policy own on todos using ((select auth.uid()) = user_id);\n`), [], RC);
+  expectFindings('  inside a subquery that is computed once: nothing', m(`${tables}create index todos_team_id_idx on todos (team_id);\ncreate policy team on todos using (team_id in (select team_id from members where user_id = auth.uid()));\n`), [], RC);
+  expectFindings('  in WITH CHECK, with a JSON operator after the call: warning', m(`${tables}create policy ins on todos for insert with check ((auth.jwt() ->> 'team')::uuid = team_id);\n`), [['warning', 'supabase/migrations/001_init.sql', 3, 'auto']], RC);
+  expectFindings('  a later ALTER POLICY wraps it: nothing', { ...m(`${tables}${idx}create policy own on todos using (auth.uid() = user_id);\n`), 'supabase/migrations/002_fix.sql': 'alter policy own on todos using ((select auth.uid()) = user_id);\n' }, [], RC);
+  expectFindings('  a later DROP POLICY removes it: nothing', { ...m(`${tables}${idx}create policy own on todos using (auth.uid() = user_id);\n`), 'supabase/migrations/002_drop.sql': 'drop policy if exists own on todos;\n' }, [], RC);
+  expectFindings('  in a comment or a string: nothing', m(`${tables}${idx}-- using (auth.uid() = user_id)\ncreate policy own on todos using ((select auth.uid()) = user_id and 'auth.uid()' <> '');\n`), [], RC);
+  expectFindings('A policy filters a column with no index: warning, a new migration', m(`${tables}create policy own on todos using (user_id = (select auth.uid()));\n`), [['warning', 'supabase/migrations/001_init.sql', 3, 'auto']], RC);
+  expectAutoFixHolds('  the index it writes holds', m(`${tables}create policy own on todos using (user_id = (select auth.uid()));\n`), RC);
+  expectFindings('  OR at the top level, a boolean column, a small table: nothing', { ...m(`${tables}create policy a on todos using (done or user_id = (select auth.uid()));\ncreate policy b on todos using (done = true);\ncreate policy c on members using (user_id = (select auth.uid()));\n`), 'erlang.config.json': JSON.stringify({ smallTables: ['members'] }) }, [], RC);
+  expectFindings('  a table whose columns no SQL file declares: not judged', m('create policy own on notes using (user_id = (select auth.uid()));\n'), [], RC);
+  expectFindings('A subquery that names the row\'s own column: warning, guided', m(`${tables}${idx}create index todos_team_id_idx on todos (team_id);\ncreate policy team on todos using (exists (select 1 from members m where m.team_id = todos.team_id and m.user_id = (select auth.uid())));\n`), [['warning', 'supabase/migrations/001_init.sql', 5, 'guided']], RC);
+  expectFindings('  a schema-qualified table and a quoted policy name are read', m(`create table public.todos (id uuid primary key, user_id uuid);\ncreate index on public.todos (user_id);\ncreate policy "Own rows" on public.todos for select to authenticated using (auth.uid() = user_id);\n`), [['warning', 'supabase/migrations/001_init.sql', 3, 'auto']], RC);
+}
+
+console.log('\nsupabase-js: which calls are database calls');
+{
+  const DA = ['n-plus-one', 'per-row-writes', 'unbounded-query', 'oversized-payload'];
+  const route = (head, body) => ({ 'app/api/x/route.ts': `${head}\nexport async function GET(request: Request) {\n${body}\n}\n` });
+  const js = "import { createClient } from '@supabase/supabase-js';\nconst supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_KEY!);";
+  expectFindings('A client made at module level: an unbounded select is an error', route(js, "  const { data } = await supabase.from('orders').select('id, total');\n  return Response.json(data);"), [['error', 'app/api/x/route.ts', 4, 'guided']], DA);
+  expectFindings('  with limit, range, single or maybeSingle: nothing', route(js, "  const a = await supabase.from('orders').select('id').limit(10);\n  const b = await supabase.from('orders').select('id').range(0, 9);\n  const c = await supabase.from('orders').select('id').eq('ref', 'x').maybeSingle();\n  return Response.json([a.data, b.data, c.data]);"), [], DA);
+  expectFindings('  the schema() form is read', route(js, "  const { data } = await supabase.schema('billing').from('invoices').select('id');\n  return Response.json(data);"), [['error', 'app/api/x/route.ts', 4, 'guided']], DA);
+  expectFindings('A parameter typed SupabaseClient: a call per item is an error', { ...route("import type { SupabaseClient } from '@supabase/supabase-js';\nimport { client } from './client';\nasync function names(db: SupabaseClient, ids: string[]) { return Promise.all(ids.map((id) => db.from('profiles').select('name').eq('id', id).single())); }", "  return Response.json(await names(client, (await request.json()).ids));") }, [['error', 'app/api/x/route.ts', 3, 'guided']], DA);
+  expectFindings('A property named supabase (a context object): read the same way', route('', "  const ctx = (globalThis as any).ctx;\n  const { data } = await ctx.supabase.from('orders').select('*');\n  return Response.json(data);"), [['error', 'app/api/x/route.ts', 4, 'guided'], ['warning', 'app/api/x/route.ts', 4, 'guided']], DA);
+  expectFindings('Another library\'s from().select() is not supabase-js: nothing', route("import knex from 'knex';\nconst db = knex({});", "  const rows = await db.from('orders').select('*');\n  const list = Array.from(rows).map((r) => r);\n  return Response.json(list);"), [], DA);
+  expectFindings('An insert per item of request input: warning; the array form: nothing', route(js, "  const { rows } = await request.json();\n  for (const r of rows) await supabase.from('orders').insert(r);\n  await supabase.from('audit').insert(rows);\n  return Response.json({});"), [['warning', 'app/api/x/route.ts', 5, 'guided']], DA);
 }
 
 console.log('\nmissing-index: schemas, predicates and fixes');

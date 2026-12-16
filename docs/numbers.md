@@ -1,6 +1,6 @@
 # Numbers
 
-These pages describe version <!--n:version-->0.3.1<!--/n-->, as tagged.
+These pages describe version <!--n:version-->0.4.0<!--/n-->, as tagged.
 
 A number written with a marker in the source of `README.md` or of a page in `docs/` is compared with its source by `scripts/readme-numbers.js`, which `npm test` runs, so CI's `test` job fails when one drifts. Each table says which of its numbers are checked that way.
 
@@ -8,14 +8,14 @@ The release gate's results on the v0.1.0, v0.2.0, v0.2.1, v0.2.2 and v0.3.0 comm
 
 ## The fixtures
 
-Source: the `fixtures/` tree at v0.1.0, counted on 26 November 2026. These are counts of files and entries, so they do not depend on a machine. CI checks every number in this table.
+Source: the `fixtures/` tree of 0.4.0, counted on 15 December 2026. These are counts of files and entries, so they do not depend on a machine. CI checks every number in this table.
 
 | Quantity | Count |
 | --- | --- |
-| Defect classes (L01a to L13) | <!--n:classes-->14<!--/n--> |
-| Twin pairs with a defects file | <!--n:pairs-->21<!--/n--> |
-| Planted defects | <!--n:planted-->86<!--/n--> |
-| Decoys, present in both twins, that must not be reported | <!--n:decoys-->135<!--/n--> |
+| Defect classes (L01a to L15) | <!--n:classes-->16<!--/n--> |
+| Twin pairs with a defects file | <!--n:pairs-->24<!--/n--> |
+| Planted defects | <!--n:planted-->110<!--/n--> |
+| Decoys, present in both twins, that must not be reported | <!--n:decoys-->159<!--/n--> |
 | Trace forms | <!--n:trace-forms-->19<!--/n--> |
 | Load forms | <!--n:load-forms-->14<!--/n--> |
 
@@ -23,11 +23,13 @@ Source: the `fixtures/` tree at v0.1.0, counted on 26 November 2026. These are c
 
 Source: a recount on 26 November 2026 from the fixtures' defects files, the trace and load forms, and the reports of the five release runs of 21 November 2026 on GitHub-hosted `ubuntu-24.04` runners, recorded in the opening of `CHANGELOG.md`. CI derives the planted total and the documented expected misses from the fixture files. It compares the found and not-exercised counts of the trace and load rows with the changelog's sentence and checks that each row adds up to the planted total. It does not derive those four counts again, because the run reports are not in the tree. The script that would is planned for a later release.
 
+The 24 defects that 0.4.0 adds (L14, L15 and L13's serverless form) are static only, so the trace and load rows count them as not exercised.
+
 | Mode | Planted | Found | Documented expected misses | Not exercised |
 | --- | --- | --- | --- | --- |
-| Static | <!--n:planted-->86<!--/n--> | <!--n:static-found-->86<!--/n--> | 0 | 0 |
-| Trace | <!--n:planted-->86<!--/n--> | <!--n:trace-found-->65<!--/n--> | <!--n:trace-misses-->2<!--/n--> | <!--n:trace-none-->19<!--/n--> |
-| Load | <!--n:planted-->86<!--/n--> | <!--n:load-found-->33<!--/n--> | <!--n:load-misses-->1<!--/n--> | <!--n:load-none-->52<!--/n--> |
+| Static | <!--n:planted-->110<!--/n--> | <!--n:static-found-->110<!--/n--> | 0 | 0 |
+| Trace | <!--n:planted-->110<!--/n--> | <!--n:trace-found-->65<!--/n--> | <!--n:trace-misses-->2<!--/n--> | <!--n:trace-none-->43<!--/n--> |
+| Load | <!--n:planted-->110<!--/n--> | <!--n:load-found-->33<!--/n--> | <!--n:load-misses-->1<!--/n--> | <!--n:load-none-->76<!--/n--> |
 
 No clean twin reports anything. Recall and precision are 1.00 in each mode, stated over the defects that mode exercises and excluding the documented expected misses. These figures describe Erlang's own fixtures and nothing else.
 

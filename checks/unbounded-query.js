@@ -5,14 +5,18 @@
 // Reported:
 //   - a Prisma findMany with no take, and a SELECT (pg, or Prisma's
 //     $queryRaw) with no LIMIT or FETCH FIRST;
-//   - a take or LIMIT whose value comes from request input with no cap:
-//     the client chooses the page size.
+//   - a supabase-js select (lib/db.js) with no limit, range, single or
+//     maybeSingle after it;
+//   - a take, LIMIT, limit() or range() whose value comes from request
+//     input with no cap: the client chooses the page size.
 // Not reported (research/first-check.md, C):
 //   - a read bounded by a key: equality on a primary key or unique column
 //     (from the Prisma schema, the SQL files' DDL, or a column named id), or
 //     a list of keys (in: ids, = any($1));
-//   - aggregates: count, aggregate, groupBy, and a SELECT of only
-//     count/sum/avg/min/max with no GROUP BY;
+//   - aggregates: count, aggregate, groupBy, a SELECT of only
+//     count/sum/avg/min/max with no GROUP BY, and a supabase-js select with
+//     head: true, which returns a count and no rows. An rpc is not judged:
+//     what the function returns is not in the code;
 //   - reads streamed through a cursor (pg-cursor, pg-query-stream);
 //   - tables the owner names under smallTables in erlang.config.json;
 //   - a statement built at run time, whose text cannot be read (counted in
@@ -83,9 +87,9 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
     if (isStream(d.node)) { stats.skipped.streamed++; return; }
     const reach = H.reach(d.node);
     if (H.handlers.length && !reach.length) { stats.skipped.outsideRequests++; return; }
-    const v = d.db === 'prisma' && d.model ? judgePrisma(d) : judgeSql(d);
+    const v = d.db === 'supabase-js' ? judgeSupabase(d) : d.db === 'prisma' && d.model ? judgePrisma(d) : judgeSql(d);
     if (v.skip) { stats.skipped[v.skip]++; return; }
-    const flow = rowsGo(d.node, 0, !!v.packed);
+    const flow = rowsGo(d.node, 0, !!v.packed, d.db === 'supabase-js' ? 'data' : null);
     const who = symbolAt(d.node) ?? (reach.length ? `The ${reach[0].label} handler` : 'Module code');
     const endpoints = [...new Set(reach.map((h) => h.label))];
     const at = endpoints.length ? ` of ${endpoints.join(' and ')}` : '';
@@ -102,8 +106,8 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
       const where = flow.sent ? `its rows go into the response${at}, which grows with the table` : `every row is loaded to compute ${endpoints.length ? `the response${at}` : 'a result'}, so time and memory grow with the table`;
       message = `${who} reads without a bound: ${d.text} has ${v.what}, and ${where}. Static analysis sees the shape, not the table's size; a table that stays small can be named under smallTables in erlang.config.json.`;
       const note = flow.sent
-        ? `Page the list on the server: ${d.db === 'prisma' && d.model ? 'take' : 'LIMIT'} a default page of ${PAGE} with a maximum of ${MAX_PAGE} the client cannot raise, and a cursor for the next page (keyset: where id < the last id seen, ordered by id).`
-        : `Compute it in the database instead of loading every row: ${d.db === 'prisma' && d.model ? 'aggregate with _sum, _count, _avg (or groupBy)' : 'SUM(), COUNT() or AVG() in the query'}, or page through the rows.`;
+        ? `Page the list on the server: ${d.db === 'supabase-js' ? '.limit() or .range()' : d.db === 'prisma' && d.model ? 'take' : 'LIMIT'} a default page of ${PAGE} with a maximum of ${MAX_PAGE} the client cannot raise, and a cursor for the next page (keyset: where id < the last id seen, ordered by id).`
+        : `Compute it in the database instead of loading every row: ${d.db === 'supabase-js' ? "select with { count: 'exact', head: true } for a count, or an rpc that aggregates" : d.db === 'prisma' && d.model ? 'aggregate with _sum, _count, _avg (or groupBy)' : 'SUM(), COUNT() or AVG() in the query'}, or page through the rows.`;
       fix = guided([d.node, ...flow.uses], note);
     }
     if (unsure) { severity = 'info'; message = `${message} Unknown: ${unsure}.`; }
@@ -115,6 +119,27 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
       keyParts: [key(locations[0]), d.db, d.model ? `${d.model}.${d.method}` : d.method, v.client ? 'page-size' : 'no-limit'],
       extension: { strength: STRENGTH, client: d.db, rows: v.client ? 'client page size' : flow.sent ? 'sent' : 'loaded', ...(unsure ? { unresolved: true } : {}) },
     });
+  }
+
+  function judgeSupabase(d) {
+    if (d.method !== 'select') return { skip: 'unreadable' };
+    if (d.model && small.has(d.model.toLowerCase())) return { skip: 'smallTable' };
+    const [select, ...after] = d.steps.slice(1);
+    const head = lookup(evalObject(cx, select.args[1]), 'head');
+    if (!head.absent && !head.open && unwrap(head.value)?.kind === ts.SyntaxKind.TrueKeyword) return { skip: 'aggregate' };
+    if (after.some((x) => x.name === 'single' || x.name === 'maybeSingle')) return { skip: 'limited' };
+    for (const x of after) {
+      const value = x.name === 'limit' ? x.args[0] : x.name === 'range' ? x.args[1] : null;
+      if (!value) continue;
+      const page = pageSize(value);
+      return page ? { client: value, what: x.name === 'limit' ? 'the limit' : "the range's end", source: page } : { skip: 'limited' };
+    }
+    const uniq = uniqueColumns(d.model?.toLowerCase());
+    for (const x of after) {
+      const col = x.args[0] && ts.isStringLiteralLike(unwrap(x.args[0])) ? unwrap(x.args[0]).text : null;
+      if ((x.name === 'eq' || x.name === 'in') && col && uniq.has(col)) return { skip: 'boundedByKey' };
+    }
+    return { what: 'no limit, range or single after it and no unique key in its filters' };
   }
 
   function judgePrisma(d) {
@@ -258,7 +283,9 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
   // { sent, uses }: whether the rows of the value at node reach a response,
   // here or through functions that return them, and the lines that use them
   // in node's function (for a guided fix).
-  function rowsGo(node, depth, packed = false) {
+  // only: the one property of the result that holds the rows (supabase-js's
+  // data), so the result's other properties are not followed as rows.
+  function rowsGo(node, depth, packed = false, only = null) {
     const fn = enclosingFunction(node);
     const handler = fn ? H.handlers.find((h) => h.fn === fn) : null;
     const returnSends = !!handler && handler.framework !== 'express';
@@ -275,7 +302,7 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
         }
         if (ts.isReturnStatement(n) || (ts.isArrowFunction(n) && n.body === child)) break;
         if (ts.isFunctionLike(n)) return;
-        if (ts.isVariableDeclaration(n) && n.initializer === child) { bindings(n.name).forEach(useOf); return; }
+        if (ts.isVariableDeclaration(n) && n.initializer === child) { if (!reduced) bindings(n.name, only).forEach(useOf); return; }
       }
       // returned from fn
       if (reduced) return;
@@ -285,22 +312,26 @@ export function run(root, { handlers: brief = [], smallTables = [] } = {}) {
     const useOf = (id) => {
       const sym = cx.checker.getSymbolAtLocation(id);
       const visit = (n) => {
-        if (ts.isIdentifier(n) && n !== id && cx.checker.getSymbolAtLocation(n) === sym) { result.uses.push(n); follow(n); }
+        if (ts.isIdentifier(n) && n !== id && (cx.checker.getSymbolAtLocation(n) === sym || (ts.isShorthandPropertyAssignment(n.parent) && cx.checker.getShorthandAssignmentValueSymbol(n.parent) === sym))) { result.uses.push(n); follow(n); }
         ts.forEachChild(n, visit);
       };
       if (fn?.body) visit(fn.body); else visit(node.getSourceFile());
     };
     follow(node);
     if (result.returned && !result.sent && fn && depth < MAX_CALLER_DEPTH) {
-      for (const c of callers.get(fn) ?? []) if (rowsGo(c, depth + 1, packed).sent) { result.sent = true; break; }
+      for (const c of callers.get(fn) ?? []) if (rowsGo(c, depth + 1, packed, only).sent) { result.sent = true; break; }
     }
     return result;
   }
   // The identifiers a declaration binds: x, { rows }, { rows: orders }.
-  function bindings(name) {
+  function bindings(name, only = null) {
     if (ts.isIdentifier(name)) return [name];
     const out = [];
-    for (const el of name.elements ?? []) if (!ts.isOmittedExpression(el)) out.push(...bindings(el.name));
+    for (const el of name.elements ?? []) {
+      if (ts.isOmittedExpression(el)) continue;
+      if (only && ts.isObjectBindingPattern(name) && (el.propertyName ?? el.name).getText() !== only) continue;
+      out.push(...bindings(el.name));
+    }
     return out;
   }
   const enclosingFunction = (node) => { for (let n = node.parent; n; n = n.parent) if (ts.isFunctionLike(n)) return n; return null; };

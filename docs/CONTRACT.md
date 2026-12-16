@@ -1,6 +1,6 @@
 # Erlang run contract
 
-What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.3.1: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
+What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.4.0: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
 
 ## Invocation
 
@@ -11,7 +11,7 @@ node bin/erlang.js --version
 
 - `<dir>` is the root of the code to check, absolute or relative to the working directory. `--out <file>` may come before or after it.
 - `--version` (or `-v`), alone, prints one line and exits 0:
-  `erlang 0.3.1 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
+  `erlang 0.4.0 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
   When tracked files, staged or not, differ from that commit, the line ends with a space and `(uncommitted changes)`.
   The SHA is the commit Erlang runs from, read from its `.git`. It is `unknown` outside a git checkout. Uncommitted changes are found with `git diff --quiet HEAD`. Untracked files do not count. When git cannot answer, no suffix is printed.
 - Requirements: Node.js 22 or later, and `npm install` once in the Erlang directory, which installs its one dependency, TypeScript 6.0.3.
@@ -59,7 +59,7 @@ Each finding is also printed to standard output, one line per finding. A last li
 
 **finding/1** (`core/schema/finding.schema.json`, Itten's at v0.3.5):
 
-- `check`: one of `no-timeout`, `n-plus-one`, `per-row-writes`, `unbounded-query`, `pool-sizing`, `retry-policy`, `retry-budget`, `missing-index`, `pool-exhaustion`, `blocking-work`, `oversized-payload`, `memory-growth`, `no-cache`, `cold-start`, `no-load-shedding`.
+- `check`: one of `no-timeout`, `n-plus-one`, `per-row-writes`, `unbounded-query`, `pool-sizing`, `retry-policy`, `retry-budget`, `missing-index`, `pool-exhaustion`, `blocking-work`, `oversized-payload`, `memory-growth`, `no-cache`, `cold-start`, `no-load-shedding`, `rls-cost`.
 - `severity`: `error`, `warning` or `info`. A MUST rule gives `error` and a SHOULD rule gives `warning`. Errors and warnings fail a run; info never does. `info` with `erlang.unresolved` means Erlang could not decide, for example when no request handler was found or the database's limit is unknown.
 - `fingerprint`: built from the check, the file and enclosing function (or table and column), and the kind of defect, with no line number, so it survives edits that move lines. Several of the same kind in one function are told apart by their order (`|2`, `|3`). Renaming the file or function changes it. A fingerprint never holds a value measured at run time (a count, a time, a size), so a finding keeps its fingerprint from one run to the next; declared values may appear, such as a route, a rule or an upstream host named in a trace form. The rule is shared with Itten and Kerckhoffs.
 - `message`: what is wrong, why it matters and what it rests on.
@@ -216,7 +216,7 @@ In a timed form, every decoy stays at most half way to the bar it is judged agai
 ## Scope and limits
 
 - Static checks only: Erlang reads source and configuration and judges what they say.
-- Request handlers are found in Express, Fastify, `node:http` and Next.js. Database access is read through `pg` and Prisma.
+- Request handlers are found in Express, Fastify, `node:http` and Next.js. Database access is read through `pg`, Prisma and supabase-js.
 - Known false negatives and positives are listed in `fixtures/CATALOGUE.md`, under Known gaps.
 - Erlang is for the owner's own code and services only.
 

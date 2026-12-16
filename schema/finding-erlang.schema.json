@@ -25,7 +25,8 @@
         "node:http",
         "node:https",
         "pg",
-        "prisma"
+        "prisma",
+        "supabase-js"
       ],
       "description": "The client making the call, found by where it is imported from: for no-timeout the outbound client, for n-plus-one and per-row-writes the database client."
     },
@@ -240,7 +241,12 @@
     "table": {
       "type": "string",
       "minLength": 1,
-      "description": "missing-index: the table (or Prisma model) that needs the index."
+      "description": "missing-index: the table (or Prisma model) that needs the index. rls-cost: the table the policy is on."
+    },
+    "policy": {
+      "type": "string",
+      "minLength": 1,
+      "description": "rls-cost: the name of the row-level policy."
     },
     "index": {
       "type": "array",
@@ -249,7 +255,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "missing-index: the columns (Prisma: fields) of the suggested index, in order."
+      "description": "missing-index: the columns (Prisma: fields) of the suggested index, in order. rls-cost: the same, for a column a policy filters on."
     },
     "trace": {
       "type": "object",
@@ -396,7 +402,7 @@
           ],
           "minimum": 0,
           "maximum": 1,
-          "description": "judge memory: the fit of the slope (R²); a slope counts at 0.9 or better."
+          "description": "judge memory: the fit of the slope (R\u00b2); a slope counts at 0.9 or better."
         },
         "ratio": {
           "type": [

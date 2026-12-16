@@ -75,4 +75,17 @@ The Google chapters are from the 2016 first edition of *Site Reliability Enginee
 | S41 | Kubernetes. "Configure Liveness, Readiness and Startup Probes." https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ | Checked (accessed 19 November 2026) | Readiness probes keep requests away while an application loads large data or configuration at startup. |
 | S33 | MDN Web Docs. "Compression in HTTP." https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression | Checked | Up to 70% size reduction; what not to compress; `Vary: Accept-Encoding`. |
 
+## Hosted platforms
+
+Accessed 15 December 2026.
+
+| ID | Source | Status | Notes |
+|---|---|---|---|
+| S42 | Supabase. "Row Level Security." https://supabase.com/docs/guides/database/postgres/row-level-security | Checked | Wrapping a function in a select so it runs as an initPlan; an index on every column a policy filters on. |
+| S43 | Supabase. "RLS Performance and Best Practices." https://supabase.com/docs/guides/troubleshooting/rls-performance-and-best-practices-Z5Jjwv | Checked (the page's own sample results; the test repository behind them was not run) | Timings before and after wrapping, indexing and rewriting a join; when wrapping is valid. |
+| S44 | Supabase. "Connect to your database." https://supabase.com/docs/guides/database/connecting-to-postgres | Checked | Which connection suits which backend; ports 5432 and 6543; prepared statements in transaction mode; a pool of 1 for serverless clients. |
+| S45 | Prisma. "Database connections (Prisma ORM v7)." https://www.prisma.io/docs/orm/prisma-client/setup-and-configuration/databases-connections | Checked | Each function instance has its own client and pool. In v7 the pool is the driver adapter's, with no URL parameter. |
+| S46 | Prisma. "Configure Prisma Client with PgBouncer (Prisma ORM v7)." https://www.prisma.io/docs/orm/prisma-client/setup-and-configuration/databases-connections/pgbouncer | Checked | `pgbouncer=true`; not recommended with PgBouncer 1.21.0 or later. |
+| S47 | Supabase. "Max client connections reached and other Prisma connection errors." https://supabase.com/docs/guides/database/prisma/prisma-troubleshooting | Checked | `connection_limit=1` in serverless set-ups; `pgbouncer=true` turns off prepared statements. |
+
 Further studies used by the failure model are listed in `research/failure-model.md`.
