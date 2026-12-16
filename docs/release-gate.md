@@ -120,6 +120,26 @@ The tag was made out of order. v0.3.1 was tagged when the commit had its first g
 
 A run of CI on the tagged tree has <!--n:ci-jobs-->18<!--/n--> jobs when it is a tag's run: the tests, the trace, the release gate, the list of load forms, one job for each load form but L05, and L05's own longer job. CI checks that count against the workflow file and the load forms.
 
+## On the v0.4.0 commit
+
+Source: `scripts/release-gate.sh` run on 16 December 2026 against commit 02857af, reading the artifacts of the five CI runs below. The CI runs were on GitHub-hosted `ubuntu-24.04` runners with Node 22. No local trace was run for this release, so the gate compared the five CI runs only.
+
+The gate held before the tag was made: `scripts/pre-tag.sh` ran it when the tag was created and again when it was pushed.
+
+| CI run | Started (UTC) | Trigger | Conclusion |
+| --- | --- | --- | --- |
+| 49731538894 | 16 December 2026, 06:03 | push | success |
+| 49740397789 | 16 December 2026, 07:04 | workflow_dispatch | success |
+| 49744608849 | 16 December 2026, 07:32 | workflow_dispatch | success |
+| 49749174623 | 16 December 2026, 08:01 | workflow_dispatch | success |
+| 49753912368 | 16 December 2026, 08:30 | workflow_dispatch | success |
+
+| Gate condition | Result |
+| --- | --- |
+| Trace reports identical across the five CI runs | 38 reports identical across 5 runs |
+| "Timing unreliable" infos on rows with nothing planted | 0 across 5 runs |
+| Fit of L05's two planted trace rows, searchProducts and placeCart | R² 0.999 or 1.000 in each of 5 runs, against a bar of 0.9 and a margin of 0.95 |
+
 ## Why "wait not observed" was set aside in 0.2.2 only
 
 Source: the gate on commit 5f7840a and control run 48245287422 on 9 December 2026, and run 48282040509 on 9 December 2026 on commit 260e71a, all on GitHub-hosted `ubuntu-24.04` runners with image 20261129.29.1 and Node 22.23.5.
