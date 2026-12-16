@@ -55,3 +55,25 @@ profiles.post('/profiles/referral', async function saveReferral(req, res) {
 profiles.get('/plans', function listPlans(req, res) {
   res.json(PLANS.filter((plan) => PLAN_NAMES.test(plan)));
 });
+
+// POST /profiles/filter: saves a filter, which must hold an assignment.
+profiles.post('/profiles/filter', async function saveFilter(req, res) {
+  if (!String(req.body.filter).includes('=')) return res.status(400).json({ error: 'filter' });
+  await store.updateProfile(req.body.id, { filter: req.body.filter });
+  res.status(204).end();
+});
+
+const LAUGHTER = /\bj+[aeiou]+(?:j+[aeiou]+)*j*\b/i;
+
+// POST /profiles/comment: saves a comment, marked when it is only laughter.
+profiles.post('/profiles/comment', async function saveComment(req, res) {
+  const laughter = LAUGHTER.test(req.body.text);
+  await store.updateProfile(req.body.id, { comment: req.body.text, laughter });
+  res.status(204).end();
+});
+
+// GET /profiles/:id/filter: whether the stored filter is an assignment; the pattern runs on what the store holds.
+profiles.get('/profiles/:id/filter', async function showFilter(req, res) {
+  const profile = await store.profile(Number(req.params.id));
+  res.json({ assignment: /^\w+=\w+$/.test(profile?.filter ?? '') });
+});

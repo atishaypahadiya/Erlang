@@ -136,6 +136,34 @@
       },
       "fix": "guided",
       "fixedInClean": "the fraction made a group that needs its dot"
+    },
+    {
+      "id": "L09-10",
+      "check": "blocking-work",
+      "title": "Two repeats side by side through a group, .*(?:.*=.*): the tail of the rule in Cloudflare's outage of 2 July 2019",
+      "severity": "warning",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 61,
+        "column": 8,
+        "symbol": "saveFilter"
+      },
+      "fix": "guided",
+      "fixedInClean": "includes"
+    },
+    {
+      "id": "L09-11",
+      "check": "blocking-work",
+      "title": "A repeat inside a repeat behind a quadratic start, the laughter pattern of Wikimedia's ORES outage of 23 June 2017: named as exponential",
+      "severity": "warning",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 70,
+        "column": 20,
+        "symbol": "saveComment"
+      },
+      "fix": "guided",
+      "fixedInClean": "one way to split a run of j"
     }
   ],
   "decoys": [
@@ -272,6 +300,15 @@
         "file": "scripts/check-handles.js",
         "line": 5,
         "column": 65
+      }
+    },
+    {
+      "id": "L09-d16",
+      "title": "A linear pattern on a value read from the store, in a request handler",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 78,
+        "column": 28
       }
     }
   ]

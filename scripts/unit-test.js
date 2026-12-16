@@ -1195,14 +1195,21 @@ console.log('\nregular expressions: which patterns grow faster than their input'
   // quick on the same number of characters it accepts: the rule's claim, run.
   const slow = [['^(a+)+$', 'exponential', 'nested'], ['^(\\w+\\s?)*$', 'exponential', 'nested'], ['^(\\d+\\.?)+$', 'exponential', 'nested'], ['^(?:[a-z0-9]+-?)*$', 'exponential', 'nested'], ['^(a|b+)+$', 'exponential', 'nested'],
     ['^(.|\\s)*x$', 'exponential', 'alternation'], ['<(?:.|\\s)*?>', 'exponential', 'alternation'], ['^"([^"]|\\\\.)*"$', 'exponential', 'alternation'],
-    ['^\\d+\\.?\\d*$', 'quadratic', 'adjacent'], ['^\\s*\\s*x', 'quadratic', 'adjacent'], ['\\s+$', 'quadratic', 'unanchored'], ['\\d+px', 'quadratic', 'unanchored'], ['^\\s+|\\s+$', 'quadratic', 'unanchored']];
-  for (const [src, growth, shape] of slow) {
+    ['^\\d+\\.?\\d*$', 'quadratic', 'adjacent'], ['^\\s*\\s*x', 'quadratic', 'adjacent'], ['\\s+$', 'quadratic', 'unanchored'], ['\\d+px', 'quadratic', 'unanchored'], ['^\\s+|\\s+$', 'quadratic', 'unanchored'],
+    // Cloudflare, 2 July 2019: the rule's tail, then the rule. Two repeats side by side through a group; cubic in practice, so fewer repeats.
+    ['.*(?:.*=.*)', 'quadratic', 'adjacent', 1200], [String.raw`(?:(?:\"|'|\]|\}|\\|\d|(?:nan|infinity|true|false|null|undefined|symbol|math)|\`|\-|\+)+[)]*;?((?:\s|-|~|!|{}|\|\||\+)*.*(?:.*=.*)))`, 'quadratic', 'adjacent', 1200],
+    ['^(\\d+)(\\.?)(\\d*)$', 'quadratic', 'adjacent'], ['^.*=.*$', 'quadratic', 'adjacent'],
+    // Wikimedia ORES, 23 June 2017: between word boundaries, as it ran, the repeat inside a repeat is what is named, though a quadratic start comes first.
+    ['\\b(?:j+[eaiou]+(j+[aeiou]*)*)\\b', 'exponential', 'nested'], ['j+[eaiou]+(j+[aeiou]*)*$', 'exponential', 'nested'], ['^\\d+\\.?\\d*(a+)+$', 'exponential', 'nested'],
+    // Alone, nothing after its last repeat can refuse, so only its start is slow.
+    ['j+[eaiou]+(j+[aeiou]*)*', 'quadratic', 'unanchored']];
+  for (const [src, growth, shape, repeats] of slow) {
     const f = superLinear(src);
-    const n = growth === 'exponential' ? 24 : 20000;
+    const n = repeats ?? (growth === 'exponential' ? 24 : 20000);
     const took = f ? ms(new RegExp(src), slowInput(f, n)) : 0;
     ok(`/${src}/ is ${growth} (${shape}), and slow on its input`, !!f && f.growth === growth && f.shape === shape && took > 20, f ? `${f.growth} ${f.shape}; ${took.toFixed(0)} ms on ${n} repeats` : 'not named');
   }
-  const safe = ['^(a+b)+$', '^\\d+$', '^[a-z0-9]+(?:-[a-z0-9]+)*$', '^\\w+@\\w+\\.com$', '^(foo|bar)+$', '^\\d{4}-\\d{2}-\\d{2}$', '^a+', '^(a|ab)*$', '^\\s*$', '\\bfoo\\b', '^[^@]+@[^@]+$', '^/api/(\\w+)/(\\d+)$', '^(\\w+,)+$', '^\\d+(?:\\.\\d+)?$', '<[^>]*>', '\\s+', '^(a+)+', '[a-z'];
+  const safe = ['^(a+b)+$', '^\\d+$', '^[a-z0-9]+(?:-[a-z0-9]+)*$', '^\\w+@\\w+\\.com$', '^(foo|bar)+$', '^\\d{4}-\\d{2}-\\d{2}$', '^a+', '^(a|ab)*$', '^\\s*$', '\\bfoo\\b', '^[^@]+@[^@]+$', '^/api/(\\w+)/(\\d+)$', '^(\\w+,)+$', '^\\d+(?:\\.\\d+)?$', '<[^>]*>', '\\s+', '^(a+)+', '[a-z', '\\bj+[aeiou]+(?:j+[aeiou]+)*j*\\b', '\\bj+[aeiou]+', '^(\\w+)=(\\d+)$', '^(?:a+)(?:b+)$'];
   const named = safe.filter((src) => superLinear(src));
   ok(`${safe.length} patterns with no such shape, one of them malformed, are not named`, named.length === 0, named.join('  '));
   ok('a sticky pattern that starts with a repeat is not named', superLinear('\\s+$', 'y') === null, '');
@@ -1223,6 +1230,8 @@ console.log('\nblocking-work: regular expressions on request input');
   expectFindings('  after a length check that returns: nothing', app("  const q = req.query.q;\n  if (q.length > 64) return res.status(400).end();\n  res.json(/^\\d+\\.?\\d*$/.test(q));"), [], BW);
   expectFindings('  a length check that does not leave: warning', app("  const q = req.query.q;\n  if (q.length > 64) console.log('long');\n  res.json(/^\\d+\\.?\\d*$/.test(q));"), [['warning', 'src/app.js', 7, 'guided']], BW);
   expectFindings('An exponential pattern on sliced input is still a warning', app("  res.json(/^(a+)+$/.test(req.body.s.slice(0, 100)));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+  expectFindings('Two repeats side by side through a group, on the body: warning', app("  res.json(/.*(?:.*=.*)/.test(req.body.rule));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+  expectFindings('A repeat inside a repeat behind a quadratic start: warning, and sliced input does not excuse it', app("  res.json(/\\b(?:j+[eaiou]+(j+[aeiou]*)*)\\b/i.test(String(req.body.text).slice(0, 500)));"), [['warning', 'src/app.js', 5, 'guided']], BW);
   expectFindings('With no request handler, patterns are not judged', { 'scripts/clean.js': "export const ok = (s) => /^(a+)+$/.test(s);\n" }, [], BW);
 }
 

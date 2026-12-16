@@ -14,8 +14,8 @@ Source: the `fixtures/` tree on the 0.5.0 branch, counted on 16 December 2026. T
 | --- | --- |
 | Defect classes (L01a to L20) | <!--n:classes-->18<!--/n--> |
 | Twin pairs with a defects file | <!--n:pairs-->27<!--/n--> |
-| Planted defects | <!--n:planted-->133<!--/n--> |
-| Decoys, present in both twins, that must not be reported | <!--n:decoys-->191<!--/n--> |
+| Planted defects | <!--n:planted-->135<!--/n--> |
+| Decoys, present in both twins, that must not be reported | <!--n:decoys-->192<!--/n--> |
 | Trace forms | <!--n:trace-forms-->19<!--/n--> |
 | Load forms | <!--n:load-forms-->14<!--/n--> |
 
@@ -23,13 +23,13 @@ Source: the `fixtures/` tree on the 0.5.0 branch, counted on 16 December 2026. T
 
 Source: a recount on 26 November 2026 from the fixtures' defects files, the trace and load forms, and the reports of the five release runs of 21 November 2026 on GitHub-hosted `ubuntu-24.04` runners, recorded in the opening of `CHANGELOG.md`. CI derives the planted total and the documented expected misses from the fixture files. It compares the found and not-exercised counts of the trace and load rows with the changelog's sentence and checks that each row adds up to the planted total. It does not derive those four counts again, because the run reports are not in the tree. The script that would is planned for a later release.
 
-The 24 defects that 0.4.0 added (L14, L15 and L13's serverless form) and the 19 that 0.5.0 adds in L16, L20 and L07's deadlines form are static only, so the trace and load rows count them as not exercised. L09's four patterns have a trace step; the trace row counts them as not exercised until that step has run in CI.
+The 24 defects that 0.4.0 added (L14, L15 and L13's serverless form) and the 19 that 0.5.0 adds in L16, L20 and L07's deadlines form are static only, so the trace and load rows count them as not exercised. L09's six patterns have a trace step; the trace row counts them as not exercised until that step has run in CI.
 
 | Mode | Planted | Found | Documented expected misses | Not exercised |
 | --- | --- | --- | --- | --- |
-| Static | <!--n:planted-->133<!--/n--> | <!--n:static-found-->133<!--/n--> | 0 | 0 |
-| Trace | <!--n:planted-->133<!--/n--> | <!--n:trace-found-->65<!--/n--> | <!--n:trace-misses-->2<!--/n--> | <!--n:trace-none-->66<!--/n--> |
-| Load | <!--n:planted-->133<!--/n--> | <!--n:load-found-->33<!--/n--> | <!--n:load-misses-->1<!--/n--> | <!--n:load-none-->99<!--/n--> |
+| Static | <!--n:planted-->135<!--/n--> | <!--n:static-found-->135<!--/n--> | 0 | 0 |
+| Trace | <!--n:planted-->135<!--/n--> | <!--n:trace-found-->65<!--/n--> | <!--n:trace-misses-->2<!--/n--> | <!--n:trace-none-->68<!--/n--> |
+| Load | <!--n:planted-->135<!--/n--> | <!--n:load-found-->33<!--/n--> | <!--n:load-misses-->1<!--/n--> | <!--n:load-none-->101<!--/n--> |
 
 No clean twin reports anything. Recall and precision are 1.00 in each mode, stated over the defects that mode exercises and excluding the documented expected misses. These figures describe Erlang's own fixtures and nothing else.
 
