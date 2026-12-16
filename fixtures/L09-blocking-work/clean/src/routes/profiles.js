@@ -1,0 +1,45 @@
+import { Router } from 'express';
+import { store } from '../store.js';
+
+export const profiles = Router();
+
+const HANDLE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PLAN_NAMES = /^(\w+\s?)*$/;
+const PLANS = ['free', 'team plan', 'enterprise'];
+
+// PUT /profile: saves the handle, the display name and the bio.
+profiles.put('/profile', async function saveProfile(req, res) {
+  if (!HANDLE.test(req.body.handle)) return res.status(400).json({ error: 'handle' });
+  const name = String(req.body.name).trimEnd();
+  const bio = String(req.body.bio).replace(/<[^>]*>/g, '');
+  const tagline = String(req.body.tagline).slice(0, 140).replace(/\s+$/, '');
+  const words = String(req.body.bio).split(/\s+/).length;
+  await store.saveProfile({ handle: req.body.handle, name, bio, tagline, words });
+  res.status(204).end();
+});
+
+// GET /profiles?min=: the profiles with at least that many followers.
+profiles.get('/profiles', async function listProfiles(req, res) {
+  if (!/^\d+(?:\.\d+)?$/.test(req.query.min)) return res.status(400).json({ error: 'min' });
+  res.json(await store.profilesAbove(Number(req.query.min)));
+});
+
+// GET /profiles/:id: one profile; the id is digits only.
+profiles.get('/profiles/:id', async function showProfile(req, res) {
+  if (!/^\d+$/.test(req.params.id)) return res.status(404).end();
+  res.json(await store.profile(Number(req.params.id)));
+});
+
+// POST /profiles/referral: records where a signup came from.
+profiles.post('/profiles/referral', async function saveReferral(req, res) {
+  const code = req.body.code;
+  if (typeof code !== 'string' || code.length > 64) return res.status(400).json({ error: 'code' });
+  const amount = /^\d+\.?\d*$/.test(code) ? Number(code) : 0;
+  await store.saveReferral({ code, amount });
+  res.status(204).end();
+});
+
+// GET /plans: the plans on offer; the names are the code's own.
+profiles.get('/plans', function listPlans(req, res) {
+  res.json(PLANS.filter((plan) => PLAN_NAMES.test(plan)));
+});

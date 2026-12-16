@@ -568,9 +568,10 @@
         "fs",
         "child_process",
         "bcrypt",
-        "bcryptjs"
+        "bcryptjs",
+        "regex"
       ],
-      "description": "blocking-work: what the synchronous call blocks on."
+      "description": "blocking-work: what the synchronous call blocks on; regex for a pattern whose matching time grows faster than its input."
     },
     "payload": {
       "enum": [

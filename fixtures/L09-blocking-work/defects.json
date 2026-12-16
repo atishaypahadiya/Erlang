@@ -49,7 +49,9 @@
       },
       "fix": "auto",
       "fixedInClean": "a worker thread (node:worker_threads) that compresses and returns one buffer; zlib.gzip, awaited, also takes it off the main thread but hands its output back in chunks",
-      "fixedIn": ["src/workers/export.js"]
+      "fixedIn": [
+        "src/workers/export.js"
+      ]
     },
     {
       "id": "L09-4",
@@ -78,6 +80,62 @@
       },
       "fix": "guided",
       "fixedInClean": "crypto.scrypt on the worker pool"
+    },
+    {
+      "id": "L09-6",
+      "check": "blocking-work",
+      "title": "Request input matched against a pattern with a repeat inside a repeat: exponential on a long handle that ends badly",
+      "severity": "warning",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 12,
+        "column": 8,
+        "symbol": "saveProfile"
+      },
+      "fix": "guided",
+      "fixedInClean": "the pattern rewritten so a hyphen must sit between two runs"
+    },
+    {
+      "id": "L09-7",
+      "check": "blocking-work",
+      "title": "A trailing-space trim written as an unanchored repeat before $: quadratic on a long run of spaces",
+      "severity": "warning",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 13,
+        "column": 16,
+        "symbol": "saveProfile"
+      },
+      "fix": "guided",
+      "fixedInClean": "trimEnd()"
+    },
+    {
+      "id": "L09-8",
+      "check": "blocking-work",
+      "title": "Tags stripped with alternatives that match the same characters under a repeat: exponential",
+      "severity": "warning",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 14,
+        "column": 15,
+        "symbol": "saveProfile"
+      },
+      "fix": "guided",
+      "fixedInClean": "[^>]* in place of the alternation"
+    },
+    {
+      "id": "L09-9",
+      "check": "blocking-work",
+      "title": "A number checked with two repeats over digits side by side: quadratic on a long run of digits",
+      "severity": "warning",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 23,
+        "column": 8,
+        "symbol": "listProfiles"
+      },
+      "fix": "guided",
+      "fixedInClean": "the fraction made a group that needs its dot"
     }
   ],
   "decoys": [
@@ -160,6 +218,60 @@
         "file": "src/routes/codes.js",
         "line": 24,
         "column": 83
+      }
+    },
+    {
+      "id": "L09-d10",
+      "title": "A trim on input cut to 140 characters first: quadratic, but on a short string",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 15,
+        "column": 19
+      }
+    },
+    {
+      "id": "L09-d11",
+      "title": "split on a repeat with nothing after it to refuse",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 16,
+        "column": 17
+      }
+    },
+    {
+      "id": "L09-d12",
+      "title": "A linear pattern on request input",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 29,
+        "column": 8
+      }
+    },
+    {
+      "id": "L09-d13",
+      "title": "A quadratic pattern on input an earlier check keeps to 64 characters",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 37,
+        "column": 18
+      }
+    },
+    {
+      "id": "L09-d14",
+      "title": "An exponential pattern on the code's own list of plan names, not on request input",
+      "where": {
+        "file": "src/routes/profiles.js",
+        "line": 44,
+        "column": 35
+      }
+    },
+    {
+      "id": "L09-d15",
+      "title": "The exponential handle pattern in a script no request handler reaches",
+      "where": {
+        "file": "scripts/check-handles.js",
+        "line": 5,
+        "column": 65
       }
     }
   ]

@@ -32,13 +32,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist', 'fixtures');
 const extensionSchema = JSON.parse(readFileSync(join(ROOT, 'schema', 'finding-erlang.schema.json'), 'utf8'));
 
-// Every fixture pair: a directory under fixtures/ with a defects.json, or,
-// for a fixture with forms (raw SQL and Prisma), each form's directory one
-// level down: L01a-n-plus-one/sql.
+// Every fixture pair: a directory under fixtures/ with a defects.json, and
+// each form's directory one level down that has one (raw SQL and Prisma:
+// L01a-n-plus-one/sql). A fixture can have both: L07's own pair, and its
+// deadlines form.
 const dirs = (rel) => readdirSync(join(ROOT, 'fixtures', rel), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => (rel ? `${rel}/${e.name}` : e.name));
 const hasSpec = (rel) => existsSync(join(ROOT, 'fixtures', rel, 'defects.json'));
 export const FIXTURES = dirs('')
-  .flatMap((d) => (hasSpec(d) ? [d] : dirs(d).filter(hasSpec)))
+  .flatMap((d) => [...(hasSpec(d) ? [d] : []), ...dirs(d).filter(hasSpec)])
   .sort();
 
 export const specOf = (id) => JSON.parse(readFileSync(join(ROOT, 'fixtures', id, 'defects.json'), 'utf8'));

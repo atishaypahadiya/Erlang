@@ -21,6 +21,18 @@
 //     stores under the same name (compare(p, user.legacyHash) and
 //     legacyHash = hash(p, 12)), or else the highest cost it hashes with.
 //     A cost that cannot be found is info. Fixes are guided only.
+//   - a regular expression whose matching time grows faster than its input
+//     (lib/regex.js: a repeat inside a repeat, alternatives that match the
+//     same text under a repeat, two repeats over the same characters side
+//     by side, a pattern that starts with a repeat and may start anywhere),
+//     applied to request input through test, exec, match, matchAll,
+//     replace, replaceAll, search or split. The pattern is a literal, a
+//     const that holds one, or new RegExp of a string literal. A quadratic
+//     pattern is not reported when the input is cut to REGEX_SAFE_LENGTH
+//     characters or fewer first, by slice or substring from 0 or by an
+//     earlier `if (x.length > N)` that returns or throws; a cut does not
+//     clear an exponential one, which a few dozen characters make slow.
+//     Guided only. Kerckhoffs owns the attacker's side of the same line.
 // Only code a request handler reaches is judged. With no request handler
 // found, nothing is reported: synchronous calls are ordinary in scripts and
 // command-line tools, and the run data says so.
@@ -37,10 +49,18 @@ import { unwrap, origin, symbolAt, functionName } from '../lib/resolve.js';
 import { readSources } from '../lib/sources.js';
 import { perFile } from '../lib/isolate.js';
 import { findHandlers } from '../lib/handlers.js';
+import { databases } from '../lib/db.js';
+import { indexCalls, tracer } from '../lib/trace.js';
+import { superLinear } from '../lib/regex.js';
 import { finding, fingerprint } from '../core/finding.js';
 
 export const CHECK = 'blocking-work';
 const SMALL_RANDOM = 1024;
+// A quadratic pattern on 10,000 characters holds the thread about 40 ms
+// (Node 26.13.1, docs/numbers.md); on 100,000, about 4 s.
+export const REGEX_SAFE_LENGTH = 10000;
+const REGEX_ON_PATTERN = new Set(['test', 'exec']);
+const REGEX_ON_STRING = new Set(['match', 'matchAll', 'replace', 'replaceAll', 'search', 'split']);
 
 const CRYPTO = { pbkdf2Sync: 'pbkdf2', scryptSync: 'scrypt', generateKeyPairSync: 'generateKeyPair', generatePrimeSync: 'generatePrime', randomFillSync: 'randomFill', randomBytes: 'randomBytes' };
 const CHILD = new Set(['execSync', 'execFileSync', 'spawnSync']);
@@ -68,6 +88,7 @@ const GUIDED_NOTE = {
   fs: 'Use node:fs/promises and await it, or read the file once at startup if it does not change (OVL-12). existsSync has no promise form: use fs.promises.access, or open the file and handle ENOENT.',
   child_process: 'Use execFile or spawn, promisified or with their events, so the request thread is free while the child runs (OVL-12).',
   bcrypt: 'Use bcrypt.hash and bcrypt.compare, which return promises, and await them (OVL-12).',
+  regex: 'Rewrite the pattern so that no run of characters can be split in more than one way, or cut the input to a length the pattern is quick on before it is matched (a quadratic pattern only: a cut does not help an exponential one). A fixed text is found with includes or indexOf, and a parser from a library reads an email address or a URL in linear time (OVL-12).',
   bcryptjs: 'Hash off the request thread: Node\'s crypto.scrypt (its callback form runs on the worker pool), the native bcrypt package, or bcryptjs in a worker thread. Existing bcrypt hashes need a migration path: verify a login with the old hash, then re-hash the password with the new scheme and store it, so each account moves over at its next login (OVL-12).',
 };
 
@@ -78,6 +99,115 @@ export function run(root, { handlers: brief = [] } = {}) {
   const H = findHandlers(cx, rels, gaps, brief);
   const stats = { files: files.size, handlers: H.handlers.length, calls: 0, skipped: { outsideRequests: 0, smallRandom: 0, noHandlers: 0 }, notes: [...H.notes] };
   const findings = [];
+  const { dbCall } = databases(cx);
+  const { callers } = indexCalls(cx, rels, gaps);
+  const { sizeOf } = tracer(cx, { H, callers, dbCall });
+  stats.regexes = 0;
+
+  // A call that matches a pattern against a string: { pattern, input,
+  // method } or null.
+  function matchOf(call) {
+    const callee = unwrap(call.expression);
+    if (!ts.isPropertyAccessExpression(callee)) return null;
+    const method = callee.name.text;
+    if (REGEX_ON_PATTERN.has(method) && call.arguments.length === 1) return { pattern: callee.expression, input: call.arguments[0], method };
+    if (REGEX_ON_STRING.has(method) && call.arguments.length >= 1) return { pattern: call.arguments[0], input: callee.expression, method };
+    return null;
+  }
+  // The pattern an expression holds: { source, flags, node } or null; node
+  // is where the pattern is written.
+  function patternOf(e, depth = 0) {
+    e = unwrap(e);
+    if (!e) return null;
+    if (e.kind === ts.SyntaxKind.RegularExpressionLiteral) {
+      const text = e.getText();
+      const end = text.lastIndexOf('/');
+      return { source: text.slice(1, end), flags: text.slice(end + 1), node: e };
+    }
+    if ((ts.isNewExpression(e) || ts.isCallExpression(e)) && ts.isIdentifier(e.expression) && e.expression.text === 'RegExp' && !cx.checker.getSymbolAtLocation(e.expression)?.declarations?.length) {
+      const [src, fl] = (e.arguments ?? []).map(unwrap);
+      if (src && ts.isStringLiteralLike(src) && (!fl || ts.isStringLiteralLike(fl))) return { source: src.text, flags: fl?.text ?? '', node: e };
+      return null;
+    }
+    if (ts.isIdentifier(e) && depth < 2) {
+      const d = cx.checker.getSymbolAtLocation(e)?.declarations?.[0];
+      if (d && ts.isVariableDeclaration(d) && d.initializer && (ts.getCombinedNodeFlags(d) & ts.NodeFlags.Const)) return patternOf(d.initializer, depth + 1);
+    }
+    return null;
+  }
+  const literalNumber = (e) => { e = unwrap(e); return e && ts.isNumericLiteral(e) ? Number(e.text.replaceAll('_', '')) : null; };
+  // The most characters the input can have where the pattern meets it, as
+  // far as a cut written in the code says; null when nothing cuts it.
+  function cutOf(input, call) {
+    const e = unwrap(input);
+    if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(unwrap(e.expression))) {
+      const name = unwrap(e.expression).name.text;
+      if (['slice', 'substring', 'substr'].includes(name) && literalNumber(e.arguments[0]) === 0 && literalNumber(e.arguments[1]) !== null) return literalNumber(e.arguments[1]);
+      if (['trim', 'trimStart', 'trimEnd', 'toLowerCase', 'toUpperCase', 'normalize'].includes(name)) return cutOf(unwrap(e.expression).expression, call);
+    }
+    if (!ts.isIdentifier(e)) return null;
+    const d = cx.checker.getSymbolAtLocation(e)?.declarations?.[0];
+    if (d && ts.isVariableDeclaration(d) && d.initializer && (ts.getCombinedNodeFlags(d) & ts.NodeFlags.Const)) {
+      const c = cutOf(d.initializer, call);
+      if (c !== null) return c;
+    }
+    const fn = enclosingFunction(call);
+    if (!fn?.body || !ts.isBlock(fn.body)) return null;
+    for (const st of fn.body.statements) {
+      if (st.end > call.getStart()) break;
+      if (!ts.isIfStatement(st)) continue;
+      const leaves = ts.isBlock(st.thenStatement) ? st.thenStatement.statements.at(-1) : st.thenStatement;
+      if (!leaves || !(ts.isReturnStatement(leaves) || ts.isThrowStatement(leaves))) continue;
+      let limit = null;
+      const visit = (n) => {
+        if (ts.isBinaryExpression(n) && [ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken].includes(n.operatorToken.kind)) {
+          const l = unwrap(n.left);
+          if (ts.isPropertyAccessExpression(l) && l.name.text === 'length' && unwrap(l.expression).getText() === e.text && literalNumber(n.right) !== null) limit = literalNumber(n.right);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(st.expression);
+      if (limit !== null) return limit;
+    }
+    return null;
+  }
+  function judgeRegex(n) {
+    const m = matchOf(n);
+    const p = m && patternOf(m.pattern);
+    if (!p) return;
+    stats.regexes++;
+    const slow = superLinear(p.source, p.flags);
+    if (!slow) return;
+    const from = sizeOf(m.input);
+    if (from.kind !== 'request') { stats.skipped.regexNotRequestInput = (stats.skipped.regexNotRequestInput ?? 0) + 1; return; }
+    const reach = H.reach(n);
+    if (!reach.length) { stats.skipped.outsideRequests++; return; }
+    const cut = cutOf(m.input, n);
+    if (slow.growth === 'quadratic' && cut !== null && cut <= REGEX_SAFE_LENGTH) { stats.skipped.regexInputCut = (stats.skipped.regexInputCut ?? 0) + 1; return; }
+    let named;
+    for (let f = n.parent; f && !named; f = f.parent) if (ts.isFunctionLike(f)) named = functionName(f);
+    const who = named ?? `The ${reach[0].label} handler`;
+    const labels = [...new Set(reach.map((h) => h.label))];
+    const endpoints = [...new Map(reach.filter((h) => h.endpoint).map((h) => [h.label, h.endpoint])).values()];
+    const loc = locationOf(n);
+    const how = {
+      nested: `${slow.part} is a repeat inside a repeat, so one run of characters can be split between the two in many ways`,
+      alternation: `the alternatives in ${slow.part} match the same text, so each stretch of it can be read in more than one way`,
+      adjacent: `${slow.part} puts two repeats over the same characters side by side, so one run can be split between them at every position`,
+      unanchored: `the pattern starts with the repeat ${slow.part} and may start anywhere, so when the rest refuses it starts again one character later, over the same run`,
+    }[slow.shape];
+    const scale = slow.growth === 'exponential'
+      ? 'each extra character about doubles it, so a few dozen characters hold the thread for seconds'
+      : `it grows with the square of the input's length: about 4 s on 100,000 characters${cut !== null ? `, and the input is cut at ${cut}, which is not short enough` : ''}`;
+    findings.push({
+      keyParts: [`${loc.file}#${loc.symbol ?? '<module>'}`, `regex.${slow.shape}`],
+      locations: [loc], endpoints,
+      message: `${who} matches request input (${from.text}) against /${p.source}/${p.flags} in code that ${labels.join(' and ')} run${labels.length > 1 ? '' : 's'}: ${how}. When the match fails, V8 tries them all on the request thread, and the time is ${slow.growth}: ${scale}. While it runs, the process serves no other request (Node.js, "Don't Block the Event Loop"; OVL-12).`,
+      fix: { kind: 'guided', locations: [lineOnly(n), ...(lineOnly(p.node).line !== lineOnly(n).line || p.node.getSourceFile() !== n.getSourceFile() ? [lineOnly(p.node)] : [])], note: GUIDED_NOTE.regex },
+      blocking: 'regex',
+      unresolved: false,
+    });
+  }
 
   // What a call is: { kind, module, name, ns, imp } or null. ns is the
   // default or namespace import's local text (crypto in crypto.pbkdf2Sync).
@@ -244,6 +374,7 @@ export function run(root, { handlers: brief = [] } = {}) {
   for (const rel of rels) {
     perFile(gaps, rel, () => {
       const visit = (n) => {
+        if (ts.isCallExpression(n) && H.handlers.length) judgeRegex(n);
         if (ts.isCallExpression(n)) {
           const b = blockingOf(n);
           const cost = b?.kind === 'bcryptjs' ? bcryptjsCost(b, n) : null;

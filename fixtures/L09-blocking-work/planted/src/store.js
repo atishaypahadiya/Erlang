@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 
 const users = new Map();
 const codes = new Map();
+const profiles = new Map();
+const referrals = [];
 // The orders, kept only as their JSON bytes, with their SHA-256 for an
 // ETag: made when the orders change, so GET /export neither makes nor
 // encodes them per request, and no order is held as an object.
@@ -23,4 +25,9 @@ export const store = {
   async ordersExport() { return { bytes: ordersBytes, etag: ordersEtag }; },
   async findCode(email) { return codes.get(email) ?? null; },
   async saveCode(entry) { codes.set(entry.email, entry); return entry; },
+  async saveProfile(profile) { profiles.set(profile.handle, { id: profiles.size + 1, followers: 0, ...profile }); },
+  async profile(id) { return [...profiles.values()].find((p) => p.id === id) ?? null; },
+  async profilesAbove(min) { return [...profiles.values()].filter((p) => p.followers >= min).slice(0, 50); },
+  async allProfiles() { return [...profiles.values()]; },
+  async saveReferral(referral) { referrals.push(referral); },
 };
