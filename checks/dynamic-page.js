@@ -203,5 +203,5 @@ export function run(root) {
       extension: { strength: STRENGTH[f.rule], fix: f.fix },
     });
   });
-  return { findings, run: stats };
+  return { findings, run: stats, incomplete: gaps };
 }

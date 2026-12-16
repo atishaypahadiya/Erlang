@@ -22,19 +22,25 @@
 //   pg         statement_timeout or query_timeout on the Pool or Client a
 //              query goes through
 // Values are number literals, consts that hold them and products of those
-// (30 * 1000). A timeout that cannot be read is not judged. Retries are not
-// multiplied in: a call retried three times at 4 s under a 10 s deadline is
-// not reported.
+// (30 * 1000). A timeout that cannot be read is not judged.
 //
-// Reported, as a warning: a call's timeout at or above the deadline of a
-// handler that reaches it. Guided only: which of the two numbers is wrong is
-// the owner's to say.
+// Retries are counted, from the policy retry-policy resolves for the call:
+// got's own retries (two by default for GET), axios-retry, p-retry and a
+// hand-written loop around it. The time the call can take is its timeout
+// for each attempt plus the least the policy waits between them (jitter and
+// a wait that cannot be read count as none; attempts that cannot be counted
+// count as one), so the figure is a floor. axios-retry takes every attempt
+// out of axios's one timeout unless shouldResetTimeout is true, so there the
+// timeout is already the total.
+//
+// Reported, as a warning: a call whose timeout, or whose attempts and waits
+// together, reach or pass the deadline of a handler that reaches it. Guided
+// only: which of the numbers is wrong is the owner's to say.
 
-import { ts, build, position, relOf } from '../lib/program.js';
+import { ts, position, relOf } from '../lib/program.js';
 import { unwrap, declOf, origin, isLib, isGlobal, evalObject, lookup, symbolAt } from '../lib/resolve.js';
-import { readSources } from '../lib/sources.js';
 import { perFile } from '../lib/isolate.js';
-import { findHandlers } from '../lib/handlers.js';
+import { analyse } from './retry-policy.js';
 import { databases } from '../lib/db.js';
 import { finding, fingerprint } from '../core/finding.js';
 
@@ -43,15 +49,12 @@ const STRENGTH = 'SHOULD';
 const AXIOS_CONFIG_AT = { request: 0, get: 1, delete: 1, head: 1, options: 1, post: 2, put: 2, patch: 2 };
 const UNITS = { ms: 1, s: 1000, m: 60000 };
 
-const seconds = (ms) => (ms % 1000 === 0 ? `${ms / 1000} s` : `${ms} ms`);
+const seconds = (ms) => (ms >= 1000 && ms % 100 === 0 ? `${ms / 1000} s` : `${ms} ms`);
 
 export function run(root, { handlers: brief = [] } = {}) {
-  const { files, gaps } = readSources(root);
-  const cx = { ...build(files), files };
-  const rels = [...files.keys()].sort();
-  const H = findHandlers(cx, rels, gaps, brief);
+  const { cx, H, rels, gaps, policyOf } = analyse(root, { handlers: brief });
   const { dbCall } = databases(cx);
-  const stats = { files: files.size, handlers: H.handlers.length, deadlines: 0, timeouts: 0, skipped: { noDeadline: 0, outsideRequests: 0 } };
+  const stats = { files: rels.length, handlers: H.handlers.length, deadlines: 0, timeouts: 0, retried: 0, skipped: { noDeadline: 0, outsideRequests: 0 } };
 
   // A number of milliseconds written in the code, or null.
   function msOf(e, depth = 0) {
@@ -154,6 +157,23 @@ export function run(root, { handlers: brief = [] } = {}) {
     return null;
   }
 
+  // What a call can take in all: each layer of retries repeats what is
+  // inside it and adds its waits.
+  function totalOf(ms, layers) {
+    let total = ms, attempts = 1, waits = 0;
+    const counted = [];
+    for (const l of layers) {
+      if (l.timeoutIsTotal) continue;
+      const a = l.attempts === 'unbounded' ? Infinity : typeof l.attempts === 'number' ? l.attempts : 1;
+      if (a === 1) continue;
+      counted.push(l);
+      total = a * total + l.waitMs;
+      waits = a * waits + l.waitMs;
+      attempts *= a;
+    }
+    return { total, attempts, waits, layers: counted };
+  }
+
   const found = new Map();
   for (const rel of rels) {
     perFile(gaps, rel, () => {
@@ -167,7 +187,10 @@ export function run(root, { handlers: brief = [] } = {}) {
             if (!reach.length) stats.skipped.outsideRequests++;
             else if (!judged.length) stats.skipped.noDeadline++;
             else {
-              const over = judged.filter((x) => t.ms >= x.d.ms);
+              const all = totalOf(t.ms, policyOf(n));
+              if (all.attempts > 1) stats.retried++;
+              t.all = all;
+              const over = judged.filter((x) => all.total >= x.d.ms);
               if (over.length) {
                 const key = t.client === 'pg' ? t.node : n;
                 const tightest = over.reduce((a, b) => (b.d.ms < a.d.ms ? b : a));
@@ -190,28 +213,43 @@ export function run(root, { handlers: brief = [] } = {}) {
     const p = position(t.client === 'pg' ? t.node : call.expression);
     const symbol = symbolAt(at);
     const loc = { file: relOf(at.getSourceFile().fileName), line: p.line, column: p.column, ...(symbol ? { symbol } : {}) };
-    const d = tightest.d;
     const labels = [...new Set(handlers.map((h) => h.label))];
     const endpoints = [...new Map(handlers.filter((h) => h.endpoint).map((h) => [h.label, h.endpoint])).values()];
-    const fp = fingerprint(CHECK, `${loc.file}#${loc.symbol ?? '<module>'}`, t.client);
+    const d = tightest.d;
+    // Retries are what is wrong only where one attempt would have fitted.
+    const all = t.all;
+    const retried = all.attempts > 1 && t.ms < d.ms;
+    const fp = fingerprint(CHECK, `${loc.file}#${loc.symbol ?? '<module>'}`, ...(retried ? [t.client, 'retries'] : [t.client]));
     const k = (counts.get(fp) ?? 0) + 1;
     counts.set(fp, k);
     const dl = lineOf(d.node);
+    const subject = `${t.client === 'pg' ? 'A query' : `${t.client === 'axios' ? 'An' : 'A'} ${t.client} call`} that ${labels.join(' and ')} make${labels.length > 1 ? '' : 's'}`;
+    const cut = `the request is cut off after ${seconds(d.ms)} (${d.how}, ${dl.file}:${dl.line})`;
+    const hows = all.layers.map((l) => l.how).join(', inside ');
+    const siteNodes = retried ? all.layers.map((l) => l.site).filter((n, i, a) => a.indexOf(n) === i && n !== call) : [];
+    const sites = siteNodes.map(lineOf);
+    const message = retried
+      ? `${subject} is given ${seconds(t.ms)} for each attempt, and ${Number.isFinite(all.attempts) ? `is tried up to ${all.attempts} times` : 'is tried with no limit on attempts'} (${hows})${Number.isFinite(all.total) ? `${all.waits ? `, with at least ${seconds(all.waits)} of waits between them` : ''}: ${seconds(all.total)} in all` : ''}, but ${cut}. No single attempt outlasts the request, but the retries do: the later attempts run for a caller that has already been cut off, and each one is another call to a service that is failing or slow. Attempts, their timeouts and the waits between them share the request's one deadline (TMO-05, RTY-01).`
+      : `${subject} is given ${seconds(t.ms)} to answer, but ${cut}. The request ends first: the caller gets a bare timeout where the code could have chosen an answer, and the call goes on waiting for a reply nobody reads, holding its connection. A call's timeout is what is left of the request's time, less a margin (TMO-05).`;
+    const note = retried
+      ? `Keep attempts × timeout + waits below the request's ${seconds(d.ms)}, with room for the rest of the handler's work: fewer attempts, a shorter timeout for each, or one deadline over all of them (a single AbortSignal.timeout passed to every attempt). Raise the request's deadline only if the call really needs that long (TMO-05, RTY-01).`
+      : `Set the call's timeout below the request's ${seconds(d.ms)}, with room for the rest of the handler's work, or raise the request's deadline if the call really needs ${seconds(t.ms)}. Where a request makes several calls, give each what remains of the deadline, not a fixed number of its own (TMO-05, TMO-04).`;
     return finding({
       specialist: 'erlang',
       check: CHECK,
       severity: 'warning',
       fingerprint: k === 1 ? fp : `${fp}|${k}`,
-      message: `${t.client === 'pg' ? 'A query' : `${t.client === 'axios' ? 'An' : 'A'} ${t.client} call`} that ${labels.join(' and ')} make${labels.length > 1 ? '' : 's'} is given ${seconds(t.ms)} to answer, but the request is cut off after ${seconds(d.ms)} (${d.how}, ${dl.file}:${dl.line}). The request ends first: the caller gets a bare timeout where the code could have chosen an answer, and the call goes on waiting for a reply nobody reads, holding its connection. A call's timeout is what is left of the request's time, less a margin (TMO-05).`,
+      message,
       detection: ['static'],
-      rules: ['TMO-05'],
-      where: { locations: [loc, { file: dl.file, line: dl.line, column: position(d.node).column }], ...(endpoints.length ? { endpoints } : {}) },
+      rules: retried ? ['TMO-05', 'RTY-01'] : ['TMO-05'],
+      where: { locations: [loc, { file: dl.file, line: dl.line, column: position(d.node).column }, ...siteNodes.map((n) => ({ ...lineOf(n), column: position(n).column }))], ...(endpoints.length ? { endpoints } : {}) },
       extension: {
         strength: STRENGTH,
         client: t.client,
-        fix: { kind: 'guided', locations: [lineOf(t.node ?? call), dl], note: `Set the call's timeout below the request's ${seconds(d.ms)}, with room for the rest of the handler's work, or raise the request's deadline if the call really needs ${seconds(t.ms)}. Where a request makes several calls, give each what remains of the deadline, not a fixed number of its own (TMO-05, TMO-04).` },
+        ...(retried ? { attempts: Number.isFinite(all.attempts) ? all.attempts : 'unbounded' } : {}),
+        fix: { kind: 'guided', locations: [lineOf(t.node ?? call), ...sites, dl], note },
       },
     });
   });
-  return { findings, run: stats };
+  return { findings, run: stats, incomplete: gaps };
 }

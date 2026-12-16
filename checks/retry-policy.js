@@ -59,7 +59,14 @@ const SLEEP_MODULES = new Set(['delay', 'p-sleep', 'sleep-promise', 'timers-ext'
 const BACKOFF_NOTE = `${CAP_MS / 1000} s as the cap is a starting value (fixtures/CATALOGUE.md, L06): full jitter waits a random time between 0 and min(cap, base × 2^attempt) (RTY-03, RTY-04).`;
 const MAX_FN_DEPTH = 3;
 
-export function run(root, { handlers: brief = [] } = {}) {
+export function run(root, opts) {
+  const { findings, run: stats, incomplete } = analyse(root, opts);
+  return { findings, run: stats, incomplete };
+}
+
+// The check's findings, and what deadline-order reuses: the program it read,
+// its handlers, and policyOf(call), the retries a call is repeated by.
+export function analyse(root, { handlers: brief = [] } = {}) {
   const { files, gaps } = readSources(root);
   const cx = { ...build(files), files };
   const rels = [...files.keys()].sort();
@@ -224,6 +231,8 @@ export function run(root, { handlers: brief = [] } = {}) {
     const delays = [];
     within(body, node, (n) => { if (ts.isAwaitExpression(n)) { const d = delayArg(unwrap(n.expression)); if (d !== undefined) delays.push({ call: unwrap(n.expression), arg: d }); } });
     const policy = { retrier: 'loop', ...(attempts ? { attempts } : capped === false ? { attempts: 'unbounded' } : {}) };
+    const only = delays.length === 1 && delays[0].arg ? delayShape(delays[0].arg, counters, node) : null;
+    loopMeta.get(node).waitMs = only && only.backoff === 'fixed' && !only.jitter && only.value !== null ? only.value : 0;
     if (!delays.length) {
       issues.push({ rule: 'RTY-03', issue: 'backoff', severity: 'error', policy: { ...policy, backoff: 'none', jitter: false }, what: 'it retries at once, with no wait between attempts', fix: guided(failLines, `Wait before the next attempt: Math.random() * Math.min(${CAP_MS}, 100 * 2 ** attempt) ms (full jitter, RTY-03).`) });
     } else if (delays.length === 1 && delays[0].arg) {
@@ -560,20 +569,27 @@ export function run(root, { handlers: brief = [] } = {}) {
     const o = origin(cx, call.expression);
     const base = clientOrigin(call);
     if (isGot(o) || base.k === 'got-instance') {
+      const c = unwrap(call.expression);
+      let method = ts.isPropertyAccessExpression(c) && ['get', 'post', 'put', 'patch', 'delete', 'head'].includes(c.name.text) ? c.name.text.toUpperCase() : null;
+      for (const a of call.arguments) { const m = lookup(evalObject(cx, a), 'method'); if (!m.absent && !m.open && ts.isStringLiteralLike(unwrap(m.value))) method = unwrap(m.value).text.toUpperCase(); }
+      method ??= 'GET';
+      // A retry option changes how often got retries, not which methods:
+      // a POST is retried only where retry.methods names it.
+      const retried = (retry) => GOT_RETRY_METHODS.has(method) || !lookup(evalObject(cx, retry), 'methods').absent;
       const own = retriers.find((r) => r.kind === 'got' && r.node === call);
-      if (own) { const a = attemptsOf(own); return a === 1 ? null : { how: "got's retry option", attempts: a, site: call }; }
+      if (own && !retried(own.retry)) return null;
+      if (own) { const a = attemptsOf(own); return a === 1 ? null : { how: "got's retry option", attempts: a, waitMs: waitsOf(own, a), site: call }; }
       for (let b = base; b?.k === 'got-instance'; b = b.parent) for (const opt of b.options ?? []) {
         const r = lookup(evalObject(cx, opt), 'retry');
         if (r.absent) continue;
         if (r.open) return null;
         const l = lookup(evalObject(cx, unwrap(r.value)), 'limit');
         if (!l.absent && numberOf(l.value) === 0) return null;
+        const set = retriers.find((x) => x.kind === 'got' && x.retry === unwrap(r.value));
+        if (set && !l.absent && !retried(set.retry)) return null;
+        if (set && !l.absent) { const a = attemptsOf(set); return a === 1 ? null : { how: "got's retry option on the instance", attempts: a, waitMs: waitsOf(set, a), site: set.node }; }
       }
-      const c = unwrap(call.expression);
-      let method = ts.isPropertyAccessExpression(c) && ['get', 'post', 'put', 'patch', 'delete', 'head'].includes(c.name.text) ? c.name.text.toUpperCase() : null;
-      for (const a of call.arguments) { const m = lookup(evalObject(cx, a), 'method'); if (!m.absent && !m.open && ts.isStringLiteralLike(unwrap(m.value))) method = unwrap(m.value).text.toUpperCase(); }
-      method ??= 'GET';
-      return GOT_RETRY_METHODS.has(method) ? { how: `got's default retry, 2 retries for ${method}`, attempts: 3, site: call } : null;
+      return GOT_RETRY_METHODS.has(method) ? { how: `got's default retry, 2 retries for ${method}`, attempts: 3, waitMs: 3000, site: call } : null;
     }
     if (base.k === 'axios-instance' || (base.k === 'import' && base.module === 'axios')) {
       for (const a of call.arguments) {
@@ -585,11 +601,79 @@ export function run(root, { handlers: brief = [] } = {}) {
         if (r.kind !== 'axios-retry') continue;
         const target = unwrap(r.node.arguments[0]);
         const both = isLib(origin(cx, target), 'axios') ? base.k === 'import' : id && ts.isIdentifier(target) && symOf(id) === symOf(target);
-        if (both) { const a = attemptsOf(r); return a === 1 ? null : { how: `axios-retry on ${target.getText()}`, attempts: a, site: r.node }; }
+        if (both) {
+          const a = attemptsOf(r);
+          // axios-retry takes each attempt and wait out of axios's timeout
+          // unless shouldResetTimeout is set (4.5.0 source), so by default
+          // the timeout already covers every attempt.
+          const reset = lookup(evalObject(cx, unwrap(r.node.arguments[1])), 'shouldResetTimeout');
+          return a === 1 ? null : { how: `axios-retry on ${target.getText()}`, attempts: a, waitMs: waitsOf(r, a), timeoutIsTotal: !(reset.value && unwrap(reset.value).kind === ts.SyntaxKind.TrueKeyword), site: r.node };
+        }
       }
     }
     return null;
   }
+  // The least a retrier waits over all its retries, in ms: jitter and a wait
+  // Erlang cannot read count as none.
+  function waitsOf(s, attempts) {
+    if (typeof attempts !== 'number') return 0;
+    const sum = (f) => { let t = 0; for (let k = 1; k < attempts; k++) t += f(k); return t; };
+    if (s.kind === 'loop') return sum(() => loopMeta.get(s.node)?.waitMs ?? 0);
+    const opts = evalObject(cx, s.kind === 'got' ? s.retry : unwrap(s.node.arguments[1]));
+    const num = (k, d) => { const r = lookup(opts, k); return r.absent ? d : r.open ? null : numberOf(r.value); };
+    if (s.kind === 'got') {
+      const cap = num('backoffLimit', Infinity);
+      return !lookup(opts, 'calculateDelay').absent || cap === null ? 0 : sum((k) => Math.min(cap, 1000 * 2 ** (k - 1)));
+    }
+    if (s.kind === 'p-retry') {
+      const [min, factor, max] = [num('minTimeout', 1000), num('factor', 2), num('maxTimeout', Infinity)];
+      return [min, factor, max].includes(null) ? 0 : sum((k) => Math.min(max, min * factor ** (k - 1)));
+    }
+    const d = lookup(opts, 'retryDelay');
+    const v = d.absent || d.open ? null : unwrap(d.value);
+    if (!v) return 0;
+    const o = origin(cx, ts.isCallExpression(v) ? v.expression : v);
+    const name = o.k === 'import' && o.module === 'axios-retry' ? o.path.at(-1) : null;
+    if (name === 'exponentialDelay' && !ts.isCallExpression(v)) return sum((k) => 100 * 2 ** k);
+    if (name === 'linearDelay' && ts.isCallExpression(v)) { const step = v.arguments.length ? numberOf(v.arguments[0]) : 100; return step === null ? 0 : sum((k) => step * k); }
+    return 0;
+  }
+  // The functions a retried region runs, MAX_FN_DEPTH deep.
+  const regionFns = new Map();
+  function fnsOf(region) {
+    if (regionFns.has(region)) return regionFns.get(region);
+    const out = new Set();
+    const walk = (node, depth) => {
+      const visit = (n) => {
+        if (ts.isCallExpression(n) && depth < MAX_FN_DEPTH) { const fn = functionOf(cx, n.expression); if (fn?.body && !out.has(fn)) { out.add(fn); walk(fn.body, depth + 1); } }
+        ts.forEachChild(n, visit);
+      };
+      visit(node);
+    };
+    walk(region, 0);
+    regionFns.set(region, out);
+    return out;
+  }
+  // Every retry that repeats a call, innermost first: its own client's, then
+  // the loops and p-retry calls it runs in. Each is { how, attempts, waitMs,
+  // site, timeoutIsTotal? }.
+  function policyOf(call) {
+    const layers = [];
+    const own = retrierOfCall(call);
+    if (own) layers.push(own);
+    for (const s of retriers) {
+      if (s.kind !== 'loop' && s.kind !== 'p-retry') continue;
+      const region = s.kind === 'loop' ? s.node.statement : fnOf(s.node.arguments[0]);
+      if (!region) continue;
+      let covered = inside(call, region);
+      if (!covered) { const fns = fnsOf(region); for (let p = call.parent; p && !covered; p = p.parent) if (fns.has(p)) covered = true; }
+      if (!covered) continue;
+      const a = attemptsOf(s);
+      if (a !== 1) layers.push({ how: s.kind === 'loop' ? 'a retry loop' : 'p-retry', attempts: a, waitMs: waitsOf(s, a), site: s.node });
+    }
+    return layers;
+  }
+
   // The first retry inside what an outer retry repeats: { what, how,
   // attempts, node } or null. Follows project functions MAX_FN_DEPTH deep.
   function innerRetry(region, outer, depth, seen) {
@@ -710,5 +794,5 @@ export function run(root, { handlers: brief = [] } = {}) {
       extension: f.extension,
     });
   });
-  return { findings: out, run: stats, incomplete: gaps };
+  return { findings: out, run: stats, incomplete: gaps, cx, H, rels, gaps, policyOf };
 }

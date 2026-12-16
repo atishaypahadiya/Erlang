@@ -344,5 +344,5 @@ export function run(root, { handlers: brief = [] } = {}) {
       extension: { strength: STRENGTH[f.rule], fix: { kind: 'guided', locations: places, note: f.note } },
     });
   });
-  return { findings, run: stats };
+  return { findings, run: stats, incomplete: gaps };
 }
