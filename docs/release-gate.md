@@ -98,6 +98,26 @@ Source: `scripts/release-gate.sh` run on 9 December 2026 against commit 0ead1fd,
 | "Timing unreliable" infos on rows with nothing planted | 0 across 6 runs |
 | Fit of L05's two planted trace rows, searchProducts and placeCart | R² 0.999 or above in each of 6 runs, against a bar of 0.9 and a margin of 0.95 |
 
+## On the v0.3.1 commit
+
+Source: `scripts/release-gate.sh` run on 16 December 2026 against commit 4278378, reading the artifacts of the five CI runs below. The CI runs were on GitHub-hosted `ubuntu-24.04` runners with Node 22. No local trace was run for this release, so the gate compared the five CI runs only.
+
+The tag was made out of order. v0.3.1 was tagged when the commit had its first green run alone, and the `release-gate` job of the tag's run, 49691287684, failed for want of the other four. They were then run on the same commit, and the job passed when it was run again on 16 December 2026. A `v*` tag can no longer be made before the gate holds (`scripts/pre-tag.sh`).
+
+| CI run | Started (UTC) | Trigger | Conclusion |
+| --- | --- | --- | --- |
+| 49684489158 | 16 December 2026, 00:33 | push | success |
+| 49692579529 | 16 December 2026, 01:25 | workflow_dispatch | success |
+| 49696878825 | 16 December 2026, 01:54 | workflow_dispatch | success |
+| 49700939409 | 16 December 2026, 02:22 | workflow_dispatch | success |
+| 49704888000 | 16 December 2026, 02:50 | workflow_dispatch | success |
+
+| Gate condition | Result |
+| --- | --- |
+| Trace reports identical across the five CI runs | 38 reports identical across 5 runs |
+| "Timing unreliable" infos on rows with nothing planted | 0 across 5 runs |
+| Fit of L05's two planted trace rows, searchProducts and placeCart | R² 1.000 in each of 5 runs, against a bar of 0.9 and a margin of 0.95 |
+
 A run of CI on the tagged tree has <!--n:ci-jobs-->18<!--/n--> jobs when it is a tag's run: the tests, the trace, the release gate, the list of load forms, one job for each load form but L05, and L05's own longer job. CI checks that count against the workflow file and the load forms.
 
 ## Why "wait not observed" was set aside in 0.2.2 only
@@ -135,6 +155,7 @@ So the gate no longer sets the info aside. An info "wait not observed" must matc
 | CLI test (`scripts/cli-test.js`) | A documented invocation gives the wrong exit code or writes its report in the wrong place. |
 | Self-scan (`scripts/self-scan.js`) | Erlang reports any finding on its own repository, or the report is not complete. |
 | Hygiene test (`scripts/hygiene-test.sh`) | The commit hygiene check lets through a case it should refuse, or refuses one it should allow. |
+| Pre-tag test (`scripts/pre-tag-test.sh`) | A `v*` tag is created or moved while the release gate does not hold for its commit, or a tag the check should leave alone is refused. |
 | Load smoke (`scripts/load-smoke.sh`) | A twin does not start, take requests and write its raw output. It is skipped, with a message, when k6 or Docker is absent. |
 | README numbers (`scripts/readme-numbers.js`) | A marked number in `README.md` or a page in `docs/` no longer matches its source. |
 | Trace (CI job `trace`) | A planted row is not found, a row with nothing planted is reported, or a planted or decoy margin does not hold. |
@@ -142,4 +163,4 @@ So the gate no longer sets the info aside. An info "wait not observed" must matc
 | Load (CI jobs `load` and `load-long`) | A planted step is not found, a margin does not hold, a count's repeats disagree on the verdict, or a twin fails or refuses a request in a form that does not expect that twin's failures. |
 | Release gate (`scripts/release-gate.sh`, and CI job `release-gate` on a tag) | Any of the last five runs is not green, two trace reports differ in anything not listed as measured, a planted row is missing or reads "timing unreliable", or a fit does not hold. |
 
-The first nine gates run in `npm test`, and CI's `test` job runs `npm test`. CI runs on every push to `main` and every pull request, except those that change only Markdown, and on every pushed `v*` tag.
+The first ten gates run in `npm test`, and CI's `test` job runs `npm test`. CI runs on every push to `main` and every pull request, except those that change only Markdown, and on every pushed `v*` tag.
