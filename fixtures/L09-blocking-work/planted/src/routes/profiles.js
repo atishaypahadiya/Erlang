@@ -7,21 +7,33 @@ const HANDLE = /^(?:[a-z0-9]+-?)*$/;
 const PLAN_NAMES = /^(\w+\s?)*$/;
 const PLANS = ['free', 'team plan', 'enterprise'];
 
-// PUT /profile: saves the handle, the display name and the bio.
-profiles.put('/profile', async function saveProfile(req, res) {
+// PUT /profile/handle: changes the handle.
+profiles.put('/profile/handle', async function saveHandle(req, res) {
   if (!HANDLE.test(req.body.handle)) return res.status(400).json({ error: 'handle' });
-  const name = String(req.body.name).replace(/\s+$/, '');
-  const bio = String(req.body.bio).replace(/<(?:.|\s)*?>/g, '');
-  const tagline = String(req.body.tagline).slice(0, 140).replace(/\s+$/, '');
-  const words = String(req.body.bio).split(/\s+/).length;
-  await store.saveProfile({ handle: req.body.handle, name, bio, tagline, words });
+  await store.updateProfile(req.body.id, { handle: req.body.handle });
   res.status(204).end();
 });
 
-// GET /profiles?min=: the profiles with at least that many followers.
-profiles.get('/profiles', async function listProfiles(req, res) {
-  if (!/^\d+\.?\d*$/.test(req.query.min)) return res.status(400).json({ error: 'min' });
-  res.json(await store.profilesAbove(Number(req.query.min)));
+// PUT /profile/name: saves the display name and the tagline.
+profiles.put('/profile/name', async function saveName(req, res) {
+  const name = String(req.body.name).replace(/\s+$/, '');
+  const tagline = String(req.body.tagline).slice(0, 140).replace(/\s+$/, '');
+  await store.updateProfile(req.body.id, { name, tagline });
+  res.status(204).end();
+});
+
+// PUT /profile/bio: saves the bio as text, with its word count.
+profiles.put('/profile/bio', async function saveBio(req, res) {
+  const bio = String(req.body.bio).replace(/<(?:.|\s)*?>/g, '');
+  const words = String(req.body.bio).split(/\s+/).length;
+  await store.updateProfile(req.body.id, { bio, words });
+  res.status(204).end();
+});
+
+// POST /profiles/search: the profiles with at least that many followers.
+profiles.post('/profiles/search', async function searchProfiles(req, res) {
+  if (!/^\d+\.?\d*$/.test(req.body.min)) return res.status(400).json({ error: 'min' });
+  res.json(await store.profilesAbove(Number(req.body.min)));
 });
 
 // GET /profiles/:id: one profile; the id is digits only.

@@ -101,7 +101,7 @@ IDs follow the ranks in `research/failure-model.md`. The rules each fixture exer
 | L16 | `client-load` | An effect that fetches on every render, polling in hidden tabs, SWR and TanStack Query on their refetch defaults for handlers that read the database, and a WebSocket that reconnects after a fixed second. | A memoised dependency, a dependency list, a visibility check, the refetching decided, and backoff with a random factor. | React effects and their dependency lists, timers, the two libraries' hooks and options, the WebSocket's close handler | None | None |
 | L20 | `dynamic-page` | A cookie read in a shared layout, fetches with no cache, and pages forced dynamic, on pages with nothing per-visitor on them. | The read moved to the browser, and lifetimes in place of no cache. | Pages, layouts and the components they render; the `dynamic` and `revalidate` exports; fetch options | None yet: the cost of a render against a cached page | None yet |
 
-L07 also has a `deadlines/` form for `deadline-order`: calls through fetch, axios, got and pg given longer than their route's `maxDuration`; its clean twin sets each below it. L09 has four regular-expression defects in `src/routes/profiles.js`, found statically only.
+L07 also has a `deadlines/` form for `deadline-order`: calls through fetch, axios, got and pg given longer than their route's `maxDuration`, and three given less that a loop, p-retry or got's own retries repeat past it; its clean twin sets each below it. L09 has four regular-expression defects in `src/routes/profiles.js`, each on a route of its own, which the trace form drives with the input each pattern is slow on.
 
 L13 also has a `serverless/` form: a pool of 10 in every function instance, pools on the direct connection, and Prisma 6 through the transaction pooler with no `pgbouncer=true`; its clean twin sizes each pool at 1 and connects through the pooler on port 6543.
 
@@ -220,7 +220,7 @@ What the built checks do not cover, by decision. None of these is planned work; 
 Known false negatives:
 
 - **Slow patterns it does not name** (`blocking-work`). A pattern slow by a shape other than the four in `lib/regex.js` (for example a literal prefix that recurs, `<!--[\s\S]*?-->`), bounded repeats, and input that reaches the pattern through a validator library.
-- **Deadlines it cannot read** (`deadline-order`). `vercel.json`'s `maxDuration`, a proxy's timeout, and a timeout multiplied by retries.
+- **Deadlines it cannot read** (`deadline-order`). `vercel.json`'s `maxDuration`, a proxy's timeout, a retry whose attempts it cannot count, and waits with jitter, which count as none.
 - **Request reads it cannot see** (`dynamic-page`). A session read through a package not in its list is not seen, so a page that reads one and is forced dynamic is reported though it is per-visitor.
 - **Frontends it does not read** (`client-load`). Anything but React; a URL passed into a project hook; EventSource.
 

@@ -33,7 +33,7 @@ Each name below links to that check's section of the [generated reference](refer
 - **[`no-cache`](reference/checks.md#no-cache)**: a read repeated with the same arguments, and, as info, a whole-table aggregate behind a GET with nothing in front of it.
 - **[`cold-start`](reference/checks.md#cold-start)**: a value every request depends on, built by the first request that needs it instead of at startup.
 - **[`no-load-shedding`](reference/checks.md#no-load-shedding)**: a server with nothing that caps the requests in flight.
-- **[`deadline-order`](reference/checks.md#deadline-order)**: a call that is given longer to answer than the request that makes it, so the request is cut off first.
+- **[`deadline-order`](reference/checks.md#deadline-order)**: a call that is given longer to answer than the request that makes it, alone or over its retries, so the request is cut off first.
 - **[`dynamic-page`](reference/checks.md#dynamic-page)**: a Next.js page rendered again for every visitor when nothing on it depends on the visitor.
 - **[`client-load`](reference/checks.md#client-load)**: requests the React frontend sends that nobody asked for, from an effect that runs on every render, polling in hidden tabs, refetch defaults on a costly endpoint, or a reconnect with no jitter.
 - **[`rls-cost`](reference/checks.md#rls-cost)**: a row-level security policy that calls `auth.uid()` once per row, filters on a column with no index, or runs a subquery once per row.

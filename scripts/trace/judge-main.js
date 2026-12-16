@@ -103,6 +103,7 @@ const NOTE = {
   'RTY-03': 'Wait before each retry, a random time up to a cap that doubles with each attempt (full jitter): Math.random() * Math.min(10_000, 100 * 2 ** attempt) ms.',
   'RTY-06': 'Give up at once on 4xx replies other than 408 and 429; retry network errors, 429 and 5xx only.',
   'STB-08': 'Release the connection in finally, so every path returns it.',
+  'OVL-13': 'Rewrite the pattern so no text can be matched two ways (one repeat per run of characters, alternatives that cannot match the same text), or bound the input\'s length before matching.',
   'OVL-12': 'Use the asynchronous form, which runs on the thread pool (crypto.pbkdf2, zlib.gzip, fs.promises), or move the work to a worker thread.',
   'CAP-08': 'Make the pool once per process, at module level, and use it in every request.',
   'DAT-06': 'Keep the result: read it once per request, or cache it for as long as it may be stale, bounded in entries, with Cache-Control on the response.',
@@ -368,8 +369,12 @@ function judgeTwin(twin) {
   // it counts only under the timing lock; otherwise it is info.
   for (const r of spec.judge === 'loop' ? spec.requests : []) {
     const x = hi.requests.find((q) => q.id === r.id);
-    if ((x.status ?? 500) >= 400) throw new Error(`${twin}: ${r.method} ${x.path} answered ${x.status}; the fixture or its seed is wrong`);
+    // "status": the answer the request is meant to get, where the slow path
+    // is the refusal (a pattern that takes its time to say no).
+    if (r.status ? x.status !== r.status : (x.status ?? 500) >= 400) throw new Error(`${twin}: ${r.method} ${x.path} answered ${x.status}${r.status ? `, not ${r.status}` : ''}; the fixture or its seed is wrong`);
     const route = x.route ?? r.path;
+    // "rule": OVL-13 for a request that is slow by a pattern, not by a call.
+    const rule = r.rule ?? 'OVL-12';
     const judged = x.samples.slice(1);
     const blocked = judged.map((s) => s.loopMaxMs ?? 0);
     const shares = judged.map((s) => (s.ms > 0 ? (s.loopMaxMs ?? 0) / s.ms : 0));
@@ -381,9 +386,9 @@ function judgeTwin(twin) {
     const t = { ...v, why: Array.isArray(v.why) ? v.why.join('; ') || null : v.why ?? null };
     const share = Math.min(...shares);
     const trace = { judge: 'timing', path: x.path, timing: t, scales: [{ scale: HI, ms: Number(t.median.toFixed(1)) }] };
-    if (t.reliable) emit({ check: 'blocking-work', rule: 'OVL-12', strength: 'SHOULD', severity: 'warning', method: r.method, route, trace,
-      message: text`${r.method} ${route} held the event loop for ${M('stretchMs', Number(t.median.toFixed(1)), fmt(Math.round(t.median)))} ms at a stretch (median of ${D('runs', blocked.length)}, spread ${M('spread', Number(t.spread.toFixed(3)), (t.spread * 100).toFixed(1))}%), at least ${M('share', Number(share.toFixed(3)), Math.round(share * 100))}% of the request's own time: no other request is served meanwhile (OVL-12).` });
-    else emit({ check: 'blocking-work', rule: 'OVL-12', strength: 'SHOULD', severity: 'info', unresolved: true, method: r.method, route, trace,
+    if (t.reliable) emit({ check: 'blocking-work', rule, strength: rule === 'OVL-13' ? 'MUST' : 'SHOULD', severity: 'warning', method: r.method, route, trace,
+      message: text`${r.method} ${route} held the event loop for ${M('stretchMs', Number(t.median.toFixed(1)), fmt(Math.round(t.median)))} ms at a stretch (median of ${D('runs', blocked.length)}, spread ${M('spread', Number(t.spread.toFixed(3)), (t.spread * 100).toFixed(1))}%), at least ${M('share', Number(share.toFixed(3)), Math.round(share * 100))}% of the request's own time: no other request is served meanwhile (${rule}).` });
+    else emit({ check: 'blocking-work', rule, strength: rule === 'OVL-13' ? 'MUST' : 'SHOULD', severity: 'info', unresolved: true, method: r.method, route, trace,
       message: text`${r.method} ${route} appeared to hold the event loop for most of the request, but timing unreliable: ${M('why', t.why)}.` });
   }
 

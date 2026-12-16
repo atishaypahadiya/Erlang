@@ -1396,6 +1396,7 @@ console.log('\nTrace judgements (lib/trace-judge.js)');
     ok('  the control: the same finding from pg needs the statement on its line', TJ.linkStatic(t, [{ ...s, erlang: { client: 'pg' } }], line) === null);
     ok('  and a Prisma finding at another endpoint does not link', TJ.linkStatic({ ...t, route: '/invoices' }, [s], line) === null);
   }
+  ok('expand: { $chars, times, before, after } becomes one string', eq(TJ.expand({ bio: { $chars: ' ', times: 3, before: '<' }, min: { $chars: '1', times: 2, after: 'x' } }, 1), { bio: '<   ', min: '11x' }));
   ok('expand: $list in a string becomes 1,2,...,n', TJ.expand('/p?ids=$list&n=$n', 3) === '/p?ids=1,2,3&n=3');
   const routes = [{ method: 'GET', url: '/products/:id' }, { method: 'GET', url: '/products/prices' }, { method: 'GET', url: '/products/:id/price' }, { method: 'POST', url: '/products/:id' }];
   ok('routeOf: a static segment wins over a parameter, the method matters, the query is ignored', TJ.routeOf(routes, 'GET', '/products/prices?ids=1,2') === '/products/prices' && TJ.routeOf(routes, 'GET', '/products/7') === '/products/:id' && TJ.routeOf(routes, 'GET', '/products/7/price') === '/products/:id/price' && TJ.routeOf(routes, 'DELETE', '/products/7') === null);

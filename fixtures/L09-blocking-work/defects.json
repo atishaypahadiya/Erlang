@@ -90,7 +90,7 @@
         "file": "src/routes/profiles.js",
         "line": 12,
         "column": 8,
-        "symbol": "saveProfile"
+        "symbol": "saveHandle"
       },
       "fix": "guided",
       "fixedInClean": "the pattern rewritten so a hyphen must sit between two runs"
@@ -102,9 +102,9 @@
       "severity": "warning",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 13,
+        "line": 19,
         "column": 16,
-        "symbol": "saveProfile"
+        "symbol": "saveName"
       },
       "fix": "guided",
       "fixedInClean": "trimEnd()"
@@ -116,9 +116,9 @@
       "severity": "warning",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 14,
+        "line": 27,
         "column": 15,
-        "symbol": "saveProfile"
+        "symbol": "saveBio"
       },
       "fix": "guided",
       "fixedInClean": "[^>]* in place of the alternation"
@@ -130,9 +130,9 @@
       "severity": "warning",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 23,
+        "line": 35,
         "column": 8,
-        "symbol": "listProfiles"
+        "symbol": "searchProfiles"
       },
       "fix": "guided",
       "fixedInClean": "the fraction made a group that needs its dot"
@@ -225,7 +225,7 @@
       "title": "A trim on input cut to 140 characters first: quadratic, but on a short string",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 15,
+        "line": 20,
         "column": 19
       }
     },
@@ -234,7 +234,7 @@
       "title": "split on a repeat with nothing after it to refuse",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 16,
+        "line": 28,
         "column": 17
       }
     },
@@ -243,7 +243,7 @@
       "title": "A linear pattern on request input",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 29,
+        "line": 41,
         "column": 8
       }
     },
@@ -252,7 +252,7 @@
       "title": "A quadratic pattern on input an earlier check keeps to 64 characters",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 37,
+        "line": 49,
         "column": 18
       }
     },
@@ -261,7 +261,7 @@
       "title": "An exponential pattern on the code's own list of plan names, not on request input",
       "where": {
         "file": "src/routes/profiles.js",
-        "line": 44,
+        "line": 56,
         "column": 35
       }
     },

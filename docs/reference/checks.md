@@ -212,7 +212,7 @@ Functions of the auth schema read as the same for every row (`AUTH_FUNCTIONS`): 
 
 Source: `checks/deadline-order.js`.
 
-Rules named in the source: TMO-04, TMO-05.
+Rules named in the source: RTY-01, TMO-04, TMO-05.
 
 Strength: SHOULD.
 
