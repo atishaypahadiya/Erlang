@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
+
+`erlang <dir>` reports the same findings as 0.3.0, with the same fingerprints, severities and exit codes. The changes are in the load harness, in L09's load form and in the documents.
 
 - **Changed: how L09's export step is judged under load.** The load form sends one export every 4 s and judges the step on the event loop's longest stretch, at 200 ms and three times the other twin's, as it judges signup. It used to send 2 a second and judge the share of avatar requests answered late. At a rate the clean twin can serve, that share stays under its 0.3 bar (0.19 to 0.28 in CI run 48569336262), so it could no longer find the planted export. The static and trace findings for L09 are unchanged.
 - **Changed: the load harness records each background request.** `raw.json` lists, for a step's background, when each request started and ended, its status, k6's error text, and whether it was still in flight when the step's time was up. A rate under one a second is now accepted.
 - **Fixed: L09's clean twin was over capacity.** The clean twin was given more export work than it could finish: one export every 0.5 s against about 0.7 s of work each, so its exports queued for the whole step and slow runners timed the last ones out, which failed the form (CI run 48548112936).
 - **Fixed: k6's output on a failure.** The load harness now waits for k6's stderr to close before it reports "k6 exited", so the message keeps the end of k6's output. It read on the process's exit, when the last lines could still be arriving.
+- **Changed: the fixture catalogue's name.** `fixtures/PLAN.md` is now `fixtures/CATALOGUE.md`, since it records the fixtures that exist, and every reference to it is updated, in earlier entries of this file too. `research/first-check.md` and `research/trace-harness.md` are titled design notes. `research/held-out-set.md` is removed from the repository.
+- **Baseline-affecting.** None. No fingerprint, rule, severity or exit code moves, and no field of a report is added, removed or renamed. `raw.json` of a load run gains the background records above. `core/` stays at Kerckhoffs 0.4.1.
 
 ## 0.3.0
 
@@ -168,8 +172,8 @@ A trace or load finding carries the values its message quotes: `erlang.values.me
 - **Fit margin (L05):** a planted row judged on a fitted heap slope needs a fit with room over the judge's R² bar: the median R² at least half way from the bar to 1 (0.95 for the trace's 0.9, 0.75 for the load form's 0.5), and no sample under the bar (`scripts/fit-margin.js`). Under load the samples are a run's repeats; in a trace each run fits once, so the median is taken across runs by the release gate, and one run's fit under 0.95 is printed as an outlier.
 - **L05's placeCart soak:** the trace reads the heap at 600, 1,200, 1,800, 2,400, 3,000 and 3,600 requests, not 600 to 1,100: the same 3,000-request span as createOrder's, so collections between readings move the fit less.
 - **L09's export (trace form):** the overlay seeds 350,000 orders, not 200,000, so the planted gzipSync's stretch on the Mac is about 150 ms, 1.5 times its 100 ms margin, rather than 86 ms, short of it. The load form is unchanged.
-- **Sizing:** margins in milliseconds are sized on the fastest machine in use, headroom and clean-twin limits on the slowest (`fixtures/PLAN.md`).
-- **L11's countries:** the seed loads 75,000 countries, not 50,000, so the planted first request under load sits at an estimated 1.5 times its margin on CI rather than 1.13 (fixtures/PLAN.md).
+- **Sizing:** margins in milliseconds are sized on the fastest machine in use, headroom and clean-twin limits on the slowest (`fixtures/CATALOGUE.md`).
+- **L11's countries:** the seed loads 75,000 countries, not 50,000, so the planted first request under load sits at an estimated 1.5 times its margin on CI rather than 1.13 (fixtures/CATALOGUE.md).
 
 ### Harness fixes
 
@@ -201,7 +205,7 @@ A trace or load finding carries the values its message quotes: `erlang.values.me
   - Database access through `pg` and Prisma; Drizzle is not read.
   - postgres.js, mysql2 and Knex pools are not counted.
   - Only Express, Fastify, `node:http` and Next.js handlers are found.
-- **Static blind spots,** listed in `fixtures/PLAN.md` under Known gaps:
+- **Static blind spots,** listed in `fixtures/CATALOGUE.md` under Known gaps:
   - statements built at run time;
   - lists from the client;
   - queue-draining loops;

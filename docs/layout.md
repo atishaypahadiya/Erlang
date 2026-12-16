@@ -9,7 +9,7 @@ schema/       schemas for erlang.config.json and Erlang's own finding fields
 core/         a pinned copy of the shared finding/1 and report/1 code (core.pin.json)
 reference/    the rules Erlang checks against, with their sources
 research/     the failure model, prior art, the name, and the harness designs
-fixtures/     the planted and clean twins of each defect class (fixtures/PLAN.md)
+fixtures/     the planted and clean twins of each defect class (fixtures/CATALOGUE.md)
 docs/         the contract and the decisions it cites, the reference generated from the source (docs/reference/), and recorded evidence (docs/evidence/)
 ```
 

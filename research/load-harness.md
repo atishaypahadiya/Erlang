@@ -1,10 +1,10 @@
 # Load harness
 
-The third channel of `fixtures/PLAN.md`: each fixture's twins served on 127.0.0.1 and driven by k6 at a fixed arrival rate, the planted twin judged against the clean one. Built in milestone 9; the load column of each row in milestone 10. This note is the design; `docs/CONTRACT.md` states the interface.
+The third channel of `fixtures/CATALOGUE.md`: each fixture's twins served on 127.0.0.1 and driven by k6 at a fixed arrival rate, the planted twin judged against the clean one. Built in milestone 9; the load column of each row in milestone 10. This note is the design; `docs/CONTRACT.md` states the interface.
 
 ## What is decided already
 
-From `fixtures/PLAN.md` (Ground rules, Stack, Decisions) and the owner's rules:
+From `fixtures/CATALOGUE.md` (Ground rules, Stack, Decisions) and the owner's rules:
 
 - **k6, external.** Erlang runs the `k6` the user or CI installed, as a separate process, and reads its output. It never vendors, bundles, modifies or links k6 (AGPL-3.0; `research/prior-art.md`). With no `k6` on the path it stops with an install hint. CI installs k6 v2.3.0 from Grafana's release, checked against its SHA-256.
 - **Open model.** k6's `constant-arrival-rate` executor: requests start at a fixed rate whatever the service does, so a slow service builds a queue instead of slowing the test (the closed-model mistake that hides overload).

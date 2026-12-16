@@ -6,11 +6,11 @@ Decisions cited by `docs/CONTRACT.md` and by the code, numbered as they are cite
 
 **Decided, 19 November 2026.** Timing judgements follow the shared timing rule. Erlang takes no lock of its own and honours Itten's timing lock, which replaces the check for Itten's inspector process: `lib/itten-lock.js`, used by `scripts/trace.sh`, `scripts/trace/run.js` and the load harness; `research/itten-lock.md` states the rule.
 
-**Context.** The trace harness was designed with no timing judgement (`research/trace-harness.md`), since latency on a shared machine is not deterministic. Some trace cells in `fixtures/PLAN.md` are timings all the same: L09's event-loop delay, L11's first-request latency, and L06's fixed wait between retries, which shows only as gaps that are all alike. Count-based judgements stay count-based. Since superseded for relative verdicts by Q8, and for L06's wait by the rule for absolute waits (`docs/CONTRACT.md`, Timings).
+**Context.** The trace harness was designed with no timing judgement (`research/trace-harness.md`), since latency on a shared machine is not deterministic. Some trace cells in `fixtures/CATALOGUE.md` are timings all the same: L09's event-loop delay, L11's first-request latency, and L06's fixed wait between retries, which shows only as gaps that are all alike. Count-based judgements stay count-based. Since superseded for relative verdicts by Q8, and for L06's wait by the rule for absolute waits (`docs/CONTRACT.md`, Timings).
 
 ## Q3. L12's trace cell needs concurrency
 
-**Decided, 19 November 2026.** L12's trace cell is covered by its load cell, and `fixtures/PLAN.md` says so.
+**Decided, 19 November 2026.** L12's trace cell is covered by its load cell, and `fixtures/CATALOGUE.md` says so.
 
 **Context.** L12's trace cell is "queue time rising with load". The trace harness sends one request at a time by design (no load, no concurrency), so a queue never forms there. The load harness measures queue time against offered load for L12. A few concurrent requests in the trace harness would be load by another name.
 

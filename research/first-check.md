@@ -1,6 +1,6 @@
-# The first check: a proposal
+# The first check: a design note
 
-Proposed and reviewed on 17 November 2026; the decisions are at the end. Check A is being built.
+Reviewed on 17 November 2026; the decisions are at the end.
 
 The owner's machine is busy with a science run for days, so Erlang's first check must be static: it reads source and configuration and generates no load. Its findings carry `detection: ["static"]`, or `["config"]` where configuration alone decides. Checks that need trace or load evidence come later, on GitHub's runners or once the machine is free. Stack as decided: Node 22 and TypeScript or JavaScript first, with raw `pg` and Prisma.
 
@@ -8,7 +8,7 @@ Prior-art claims below were checked against raw source text (code, docs source, 
 
 ## Candidates
 
-Each candidate comes from the failure model (`research/failure-model.md`) and the planned fixtures (`fixtures/PLAN.md`), and is listed with the rules it checks.
+Each candidate comes from the failure model (`research/failure-model.md`) and the planned fixtures (`fixtures/CATALOGUE.md`), and is listed with the rules it checks.
 
 ### A. `no-timeout`: outbound calls without a deadline (TMO-01, TMO-02; fixture L07)
 
@@ -112,7 +112,7 @@ Small lookup tables are the hard case: static code cannot know a table's size. R
   - Batching applies only to `findUnique` with scalar equality filters.
   - Probed on 17 November 2026 (`research/prisma-batching.md`): both cases are confirmed; `findUnique` batches even with a non-unique filter added, so the scalar-equality limit above does not hold; `findFirst`, `findMany`, `count` and every write are never batched.
   - Prisma 8 drops it (C13). The check must read the resolved Prisma version from the lockfile.
-- Report only when the loop's bound comes from a query result or request input. A loop over a literal array or a fixed small list is the decoy in `fixtures/PLAN.md`.
+- Report only when the loop's bound comes from a query result or request input. A loop over a literal array or a fixed small list is the decoy in `fixtures/CATALOGUE.md`.
 - Static sees the shape, not the size, so the message says so. A trace check later confirms the count.
 
 ### E. `pool-sizing`: pool size × instances against the database's limit (CAP-08, CAP-10, OVL-11; new config fixture)
@@ -198,10 +198,10 @@ Taken on review, 17 November 2026.
    - scan excludes, with a self-scan in `npm test` that must come back clean;
    - exit codes 0, 1, 2, 3 and 64.
 
-   See `fixtures/PLAN.md`.
+   See `fixtures/CATALOGUE.md`.
 4. **Prisma.** Fixtures pin Prisma 7.10.1. Prisma 8 forms come only after 8.0 is generally available.
 5. **Handlers.** Not needed for A, which checks every outbound call in scope. For D: detect Express, Fastify, `node:http` and Next.js route handlers, and let a project override them in a brief.
-6. **Scope frozen** (later the same day). No Drizzle: the Drizzle forms named above are not built. Known gaps and false negatives are kept in `fixtures/PLAN.md`.
+6. **Scope frozen** (later the same day). No Drizzle: the Drizzle forms named above are not built. Known gaps and false negatives are kept in `fixtures/CATALOGUE.md`.
 
 ## Sources
 

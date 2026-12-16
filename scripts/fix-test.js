@@ -1,4 +1,4 @@
-// Every suggested fix is tested (fixtures/PLAN.md, ground rules). For each
+// Every suggested fix is tested (fixtures/CATALOGUE.md, ground rules). For each
 // fixture pair, on fresh copies of the planted twin in dist/fix/:
 //   - every planted finding carries a fix of the kind defects.json names;
 //   - an auto fix is applied (lib/fix.js) and the pair's checks run again:

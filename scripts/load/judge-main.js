@@ -3,7 +3,7 @@
 // recorded run can be judged again.
 //
 // Each twin is judged against the other, run on the same machine, back to
-// back, never against an absolute number (fixtures/PLAN.md): a twin reports
+// back, never against an absolute number (fixtures/CATALOGUE.md): a twin reports
 // a finding when it does markedly worse than the other on a defect's step.
 // The planted twin should; the clean twin, held to the same test, should
 // not. Counts and shares with no time limit in them are exempt from the
@@ -317,7 +317,7 @@ const DECOYS = [];
 const PLANTEDS = [];
 // Twice a bar, for the planted margin: twice the value; for a share bounded
 // by 1 (SHARE_METRICS), twice it when that is at most 1, else half way from
-// it to 1 (fixtures/PLAN.md, "Planted margin").
+// it to 1 (fixtures/CATALOGUE.md, "Planted margin").
 const SHARE_METRICS = new Set(['late-share']);
 const twiceOf = (metric, x) => (SHARE_METRICS.has(metric) && 2 * x > 1 ? 1 - (1 - x) / 2 : 2 * x);
 // Margins (the owner, 20 November 2026; docs/CONTRACT.md, "Margins in the

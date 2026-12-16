@@ -1,5 +1,5 @@
 {
-  "note": "The fixture pair for no-timeout (L07 in fixtures/PLAN.md), scanned with no-timeout alone. Written by hand: each planted defect is fixed in place in the clean twin, and the twins differ in nothing else. A finding catches a defect when its check matches and its locations name the defect's file, line, column and symbol (every place, when the defect lists several), with the defect's severity. Decoys are in both twins; reporting one is a false positive. scripts/seed.js is excluded by the twin's erlang.config.json and must not be reported either. Paths are relative to each twin. Nothing here is installed or run.",
+  "note": "The fixture pair for no-timeout (L07 in fixtures/CATALOGUE.md), scanned with no-timeout alone. Written by hand: each planted defect is fixed in place in the clean twin, and the twins differ in nothing else. A finding catches a defect when its check matches and its locations name the defect's file, line, column and symbol (every place, when the defect lists several), with the defect's severity. Decoys are in both twins; reporting one is a false positive. scripts/seed.js is excluded by the twin's erlang.config.json and must not be reported either. Paths are relative to each twin. Nothing here is installed or run.",
   "check": "no-timeout",
   "checks": [
     "no-timeout"

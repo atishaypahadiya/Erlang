@@ -1,12 +1,12 @@
 # How Erlang works
 
-This page explains why Erlang 0.3.0 is built the way it is. What each command, check, threshold and field is, is in the [reference](reference/README.md), and the full contract is in [CONTRACT.md](CONTRACT.md).
+This page explains why Erlang 0.3.1 is built the way it is. What each command, check, threshold and field is, is in the [reference](reference/README.md), and the full contract is in [CONTRACT.md](CONTRACT.md).
 
 ## Static on your code, measured on its own
 
 The command reads source and configuration and runs nothing. It opens no socket and starts no process except `git` for `--version` ([CONTRACT.md](CONTRACT.md), Network). A check that ran your service would need your database, your data and your traffic, and a load test against a service that is not yours is a denial-of-service attack, so the only code Erlang ever runs is its own.
 
-The static checks are tested against fixtures. Each defect class has a planted twin, where every defect is put in on purpose, and a clean twin, where each is fixed in place and nothing else differs. Decoys, code that looks like a defect and is not, sit in both twins, and reporting one counts as a false positive. The fixture suite scores every check on recall and precision this way (`fixtures/PLAN.md`).
+The static checks are tested against fixtures. Each defect class has a planted twin, where every defect is put in on purpose, and a clean twin, where each is fixed in place and nothing else differs. Decoys, code that looks like a defect and is not, sit in both twins, and reporting one counts as a false positive. The fixture suite scores every check on recall and precision this way (`fixtures/CATALOGUE.md`).
 
 Two harnesses then check that the static findings describe something real. The trace harness serves each twin against PostgreSQL in Docker and counts, one request at a time, what each request does: statements, rows, calls, bytes and connections. The load harness drives both twins with k6 at a fixed arrival rate and judges each against the other. There are <!--n:trace-forms-->19<!--/n--> trace forms and <!--n:load-forms-->14<!--/n--> load forms. Both harnesses start their twins on 127.0.0.1 and refuse any other target, so what they confirm is the checks' behaviour on Erlang's own code, and they support no claim about yours.
 
@@ -26,7 +26,7 @@ A commit is tagged only when its last <!--n:gate-runs-->5<!--/n--> CI runs are g
 
 ## Choices that shape what it reads
 
-- **Two database layers.** The checks read raw SQL through `pg` and Prisma. Scope was frozen at those two on 17 November 2026, so Drizzle is not read, and this is recorded so that a clean report is not taken to cover it (`fixtures/PLAN.md`, Known gaps).
+- **Two database layers.** The checks read raw SQL through `pg` and Prisma. Scope was frozen at those two on 17 November 2026, so Drizzle is not read, and this is recorded so that a clean report is not taken to cover it (`fixtures/CATALOGUE.md`, Known gaps).
 - **Fixes suggested, never applied.** Every finding carries a fix, either complete edits or the places to change with a note. Applying one is the caller's step, and every automatic fix in the fixtures is applied and re-checked by the test suite.
 - **k6 kept apart.** k6 is under AGPL-3.0, so Erlang runs the `k6` that the user or CI installed as a separate program and never bundles it (`research/load-harness.md`). CI installs k6 <!--n:k6-->v2.3.0<!--/n-->, checked by its SHA-256.
 - **A shared format.** Findings and reports follow finding/1 and report/1, shared with Itten and Kerckhoffs. Erlang keeps a pinned copy of the shared code in `core/`, and a test fails if any copied file changes, so the format is changed where it is shared and copied again.

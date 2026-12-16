@@ -1,7 +1,7 @@
 // Runs Erlang on each fixture pair and scores the reports with the shared
 // core's scorer (core/fixture-score.js): every planted defect must be
 // caught, and nothing else reported on either twin, decoys included. Each
-// check publishes its own recall and precision (fixtures/PLAN.md).
+// check publishes its own recall and precision (fixtures/CATALOGUE.md).
 //
 //   1. Each fixtures/<id>/defects.json is read; the twins must differ only in
 //      files that hold a planted defect.

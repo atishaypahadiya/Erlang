@@ -44,7 +44,7 @@ const STRENGTH = 'MUST';
 const PAGE = 50;
 const MAX_PAGE = 200;
 const MAX_CALLER_DEPTH = 3;
-const AUTO_NOTE = `${PAGE} rows by default and ${MAX_PAGE} at most are starting values (fixtures/PLAN.md, L02), not measured ones: set them from what the page shows.`;
+const AUTO_NOTE = `${PAGE} rows by default and ${MAX_PAGE} at most are starting values (fixtures/CATALOGUE.md, L02), not measured ones: set them from what the page shows.`;
 // Uses of a list that keep its size out of the response.
 const REDUCERS = new Set(['reduce', 'reduceRight', 'length', 'some', 'every', 'find', 'findIndex', 'findLast', 'findLastIndex', 'includes', 'indexOf', 'at', 'slice', 'size']);
 const SINKS = new Set(['json', 'send', 'jsonp', 'end', 'write']);

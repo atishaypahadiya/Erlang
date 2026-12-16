@@ -12,6 +12,6 @@ tokens:
 exceptions:
   - CHANGELOG.md
   - CONTRACT.md
-  - PLAN.md
+  - CATALOGUE.md
   - README.md
   - SOURCES.md

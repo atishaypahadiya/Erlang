@@ -1,6 +1,6 @@
 # Erlang run contract
 
-What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.3.0: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
+What a caller, a CI job or another tool can rely on when it runs Erlang. It describes Erlang 0.3.1: the command `erlang`, below, and the trace harness, in its own section at the end. A change to anything here is a change to the contract and is recorded in this file.
 
 ## Invocation
 
@@ -11,7 +11,7 @@ node bin/erlang.js --version
 
 - `<dir>` is the root of the code to check, absolute or relative to the working directory. `--out <file>` may come before or after it.
 - `--version` (or `-v`), alone, prints one line and exits 0:
-  `erlang 0.3.0 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
+  `erlang 0.3.1 (commit <40-hex SHA>): load and resilience checks (not the Erlang runtime)`.
   When tracked files, staged or not, differ from that commit, the line ends with a space and `(uncommitted changes)`.
   The SHA is the commit Erlang runs from, read from its `.git`. It is `unknown` outside a git checkout. Uncommitted changes are found with `git diff --quiet HEAD`. Untracked files do not count. When git cannot answer, no suffix is printed.
 - Requirements: Node.js 22 or later, and `npm install` once in the Erlang directory, which installs its one dependency, TypeScript 6.0.3.
@@ -162,7 +162,7 @@ A form is timed when a verdict reads a time: under load, a step whose metric is 
 
 ## Margins in the fixture suite
 
-Two checks on Erlang's own fixtures, never on a real project's findings (the owner, 20 November 2026; `fixtures/PLAN.md`; `lib/margin.js`). They apply to every timed row (a form is timed as defined under Timings: in a trace the judges `loop` and `starts`, under load every step whose metric is not a count), and that includes L05's load heap slope (`heap-slope` steps). The trace's soaks (`memory`) are not timed rows: they are judged on each twin alone against fixed bars, and have no margins:
+Two checks on Erlang's own fixtures, never on a real project's findings (the owner, 20 November 2026; `fixtures/CATALOGUE.md`; `lib/margin.js`). They apply to every timed row (a form is timed as defined under Timings: in a trace the judges `loop` and `starts`, under load every step whose metric is not a count), and that includes L05's load heap slope (`heap-slope` steps). The trace's soaks (`memory`) are not timed rows: they are judged on each twin alone against fixed bars, and have no margins:
 
 - **Decoy margin:** on the median of a decoy's samples, some condition of its bar is at most half way to it.
 - **Planted margin:** on the median of a planted defect's samples, every condition of its bar is cleared by 2x: twice the time or count, twice the ratio times the other twin's value. For a share bounded by 1 (a late share, the loop's share of a request), twice the bar when that is at most 1, else half way from the bar to 1 (L09's trace: a share of 0.85 for the 0.7 bar). Expected misses are printed and skipped.
@@ -217,7 +217,7 @@ In a timed form, every decoy stays at most half way to the bar it is judged agai
 
 - Static checks only: Erlang reads source and configuration and judges what they say.
 - Request handlers are found in Express, Fastify, `node:http` and Next.js. Database access is read through `pg` and Prisma.
-- Known false negatives and positives are listed in `fixtures/PLAN.md`, under Known gaps.
+- Known false negatives and positives are listed in `fixtures/CATALOGUE.md`, under Known gaps.
 - Erlang is for the owner's own code and services only.
 
 ## The trace harness

@@ -56,7 +56,7 @@ const RETRIES = 2;
 const OUTBOUND = new Set(['axios', 'got', 'undici', 'node-fetch', 'ky', 'node:http', 'node:https', 'http', 'https']);
 const THROWS_ON_STATUS = new Set(['axios', 'got', 'ky']);
 const SLEEP_MODULES = new Set(['delay', 'p-sleep', 'sleep-promise', 'timers-ext']);
-const BACKOFF_NOTE = `${CAP_MS / 1000} s as the cap is a starting value (fixtures/PLAN.md, L06): full jitter waits a random time between 0 and min(cap, base × 2^attempt) (RTY-03, RTY-04).`;
+const BACKOFF_NOTE = `${CAP_MS / 1000} s as the cap is a starting value (fixtures/CATALOGUE.md, L06): full jitter waits a random time between 0 and min(cap, base × 2^attempt) (RTY-03, RTY-04).`;
 const MAX_FN_DEPTH = 3;
 
 export function run(root, { handlers: brief = [] } = {}) {

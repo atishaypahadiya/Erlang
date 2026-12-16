@@ -3,7 +3,7 @@
 -- November 2026): at 50,000 the planted first request under load sat at 1.13
 -- times its margin in milliseconds on CI (median 181 ms against 160); 75,000
 -- is the smallest count estimated at 1.5 times or more with the planted twin
--- failing no request (fixtures/PLAN.md). At 100,000 it fell over on CI. :scale is unused: L11 is judged on a
+-- failing no request (fixtures/CATALOGUE.md). At 100,000 it fell over on CI. :scale is unused: L11 is judged on a
 -- first request against later ones.
 insert into countries (code, name, vat) select 'C' || i, 'Country ' || i, 0.2 from generate_series(1, 75000) i;
 insert into holidays (day) values ('2026-12-25');

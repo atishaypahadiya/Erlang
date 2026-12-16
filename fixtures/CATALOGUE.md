@@ -1,4 +1,4 @@
-# Fixture plan
+# Fixture catalogue
 
 A test bench for Erlang's checks: small local services, each with one planted defect, and a clean twin of each with the defect fixed. A check passes when it reports its defect on the planted service and reports nothing on the clean twin. Erlang publishes its recall and precision on this set, as Itten does on its pages.
 
@@ -6,7 +6,7 @@ Built as static pairs, source files that are never installed or run: L07 (`no-ti
 
 Built as trace forms (`scripts/trace.sh`, `research/trace-harness.md`): the `sql/` forms of L01a, L01b and L02, whose twins are run as they are, with a `trace/` folder beside them (the schema, a seed at 1x and 10x, the requests, the expected defects, and a pinned lockfile); L04 (`oversized-payload`), as a `sql/` form with the pages' own data loading in `web/pages.js`, whose twins the static check reads too; L06's `loops/` form, each request failing one upstream host, the attempts it receives counted; L07, a library, through a driver the trace form adds (`trace/overlay/`), each outbound call left unanswered, or the table locked for the pool's query; L08, the connections checked out of the twin's pool counted during its outbound call and after its response; L09, the event loop's longest blocked stretch per request, under the timing lock, from an overlay that fills the twin's in-memory store; and L13's `compose/` form, new connections at the database per request. Added for milestone 8c: L03's `sql/` form, sequential scans read from the plans `auto_explain` logs; L10, reads repeated with the same parameters, from the statement log; L05, heap after a full collection over a soak with a key per request; L11, a fresh process's first request against its later ones, under the timing lock; the `prisma/` forms of L01a, L01b, L02 and L03, their tables made from each twin's own `schema.prisma`; and L13's `kubernetes/` form. L12's trace cell is covered by its load cell (docs/decisions.md, Q3). Each planted twin reports exactly its defects and each clean twin none; every traced defect is linked to the static finding it confirms, except L03's foreign key without an index, a finding on the schema with no endpoint (L03-p3 in the Prisma form), and L04's page views.
 
-The rest is planned. The decisions taken on review are at the end.
+The decisions taken on review are at the end.
 
 ## Ground rules
 
@@ -50,14 +50,12 @@ Counts are preferred to timings wherever a defect has a count: queries per reque
 - **An upstream stub**: a local HTTP service whose latency, error rate and hang behaviour are set per request by a header or a control endpoint. Fixtures that call another service call this. It counts every attempt it receives, so retry amplification is a count, not a guess.
 - **Raw SQL and an ORM.** L01a, L01b, L02 and L03 each come in two forms: raw SQL through `pg`, and Prisma. The static check is entirely different between the two (a SQL string sent inside a loop, against a Prisma `findUnique` called inside a loop over a `findMany` result), while the trace and load checks should not care. There is no Drizzle form: scope is frozen at these two (see Known gaps). The other fixtures use raw SQL, since their defect is not in how the query is written.
 - **k6 as the load driver, installed separately.** k6 is AGPL-3.0. Erlang runs the `k6` program the user or CI installed, as a separate process, and reads its JSON output. It never vendors, bundles, modifies or links k6 code, and its scenarios are generated at run time. Erlang checks for `k6` on the path and stops with an install hint if it is missing; it does not install it. CI installs k6 from Grafana's release in a workflow step. Erlang keeps its own guard in front of k6: the target must be loopback or a CI service container, rate and duration are capped, and the Itten timing lock is honoured.
-- **A second language later.** One Python set (FastAPI with SQLAlchemy) for the static and trace checks, once the Node set passes, to show the checks are not tied to one stack.
 
 ## Layout
 
 ```
 fixtures/
-  PLAN.md              this file
-  README.md            what each fixture plants, written when they are built
+  CATALOGUE.md              this file
   defects.json         the registry below, read by the fixture test
   seed/                the seeded data generator, one per schema
   upstream/            the upstream stub
@@ -79,7 +77,7 @@ fixtures/
 
 ## Planted defects
 
-IDs follow the ranks in `research/failure-model.md`. Row counts and rates are starting values to tune once the services exist. The rules each fixture exercises are listed in the failure model.
+IDs follow the ranks in `research/failure-model.md`. The rules each fixture exercises are listed in the failure model.
 
 | ID | Check | Planted | In the clean twin | Static | Trace | Load |
 |---|---|---|---|---|---|---|
@@ -288,7 +286,7 @@ Known false negatives:
 
 Taken on review, 17 November 2026.
 
-1. **Stack.** Node 22 and PostgreSQL first; Python later.
+1. **Stack.** Node 22 and PostgreSQL.
 2. **Load driver.** k6, run as an external program installed by the user or CI; never vendored, modified or embedded. The licence boundary is in `research/prior-art.md`.
 3. **ORM forms.** L01a, L01b, L02 and L03 in raw SQL and Prisma. Scope frozen on 17 November 2026: no Drizzle form (see Known gaps).
 4. **Timing guard.** A lock file written by Itten during each serial timing phase, with its pid and an expiry. Erlang refuses to generate load while one exists and its pid is alive. The spec is `research/itten-lock.md`, for Itten to implement.
