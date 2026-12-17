@@ -700,13 +700,24 @@ console.log('\nThe release gate\'s rows: planted, decoys, and "timing unreliable
   const finding = (method, route, severity, reliable = severity !== 'info') => ({ check: 'cold-start', rules: ['STB-10'], severity, fingerprint: `cold-start|${route}`, where: { endpoints: [{ method, route }] }, message: `${method} ${route}`, measured: ['erlang.trace.timing'], erlang: { trace: { judge: 'starts', timing: { reliable } } } });
   const planted = (over = {}) => spec.defects.map((d) => over[d.route] === undefined ? finding(d.method, d.route, 'warning') : over[d.route]).filter(Boolean);
   // runs: [{ planted: [...], clean: [...] }], one per run.
-  const gate = (runs) => {
+  const gate = (runs, env = {}) => {
     rmSync(dir, { recursive: true, force: true });
     runs.forEach((x, k) => { for (const twin of ['planted', 'clean']) { mkdirSync(join(dir, `run${k + 1}`, 'L11-cold-start', twin), { recursive: true }); writeFileSync(join(dir, `run${k + 1}`, 'L11-cold-start', twin, 'report.json'), JSON.stringify({ schema: 'report/1', started: `run${k + 1}`, findings: x[twin] })); } });
-    const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'compare-reports.js'), ...runs.map((_, k) => join(dir, `run${k + 1}`))], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'compare-reports.js'), ...runs.map((_, k) => join(dir, `run${k + 1}`))], { encoding: 'utf8', env: { ...process.env, ...env } });
     return { code: r.status, text: r.stdout + r.stderr };
   };
   const five = (f) => [0, 1, 2, 3, 4].map(f);
+  {
+    // A commit from before a row was planted, judged with a later branch checked out.
+    const later = spec.defects.at(-1);
+    const older = join(OUT, 'gate-commit', 'fixtures');
+    mkdirSync(join(older, 'L11-cold-start', 'trace'), { recursive: true });
+    writeFileSync(join(older, 'L11-cold-start', 'trace', 'trace.json'), JSON.stringify({ ...spec, defects: spec.defects.slice(0, -1) }));
+    const runs = five(() => ({ planted: planted({ [later.route]: null }), clean: [] }));
+    const tree = gate(runs);
+    const commit = gate(runs, { ERLANG_FIXTURES_DIR: older });
+    ok('gate: reports are held to the rows of the specs ERLANG_FIXTURES_DIR names (the judged commit\'s), so a row planted later is not missing from them', tree.code === 1 && /PLANTED-MISSING/.test(tree.text) && commit.code === 0 && !/PLANTED-MISSING/.test(commit.text), `working tree: exit ${tree.code}; commit's specs: exit ${commit.code}`);
+  }
   const prices = finding('GET', '/prices/:id', 'info', false);
   const orders = finding('POST', '/orders', 'info', false);
   const all = gate(five(() => ({ planted: planted(), clean: [] })));
