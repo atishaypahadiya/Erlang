@@ -1261,6 +1261,22 @@ console.log('\nregular expressions: which patterns grow faster than their input'
   const named = safe.filter((src) => superLinear(src));
   ok(`${safe.length} patterns with no such shape, one of them malformed, are not named`, named.length === 0, named.join('  '));
   ok('a sticky pattern that starts with a repeat is not named', superLinear('\\s+$', 'y') === null, '');
+
+  // The patterns belong to the scanned project, which can be a stranger's
+  // pull request. Before the bounds in lib/regex.js the first three of
+  // these threw (a string too long, the stack, the engine's own size
+  // limit) and the others ran for minutes.
+  const hostile = [['bounds nested to 50,000 cubed', '(?:(?:(?:a{50000}){50000}){50000})b+$'], ['a bound of 400 million', 'a{400000000}b*b*$'], ['2,000 repeats, a literal between each', `${'a*b'.repeat(2000)}$`],
+    ['3,000 groups deep', `${'('.repeat(3000)}a+${')'.repeat(3000)}+$`], ['500 repeats in a row', `${'\\w*'.repeat(500)}$`], ['330 repeats in a row, under the length limit', `${'\\w*'.repeat(330)}$`],
+    ['200 repeats nested', `${'(?:'.repeat(200)}a${')*'.repeat(200)}$`], ['38 repeats nested, under the depth limit', `${'(?:'.repeat(38)}a${')*'.repeat(38)}$`], ['2,000 repeats inside a repeat', `(?:${'a*'.repeat(2000)})*$`],
+    ['a shortest match of 60,000 characters', 'x{60000}(a+)+$'], ['a shortest match of 250, then 120 optional repeats', `x{250}${'(?:x*a?)'.repeat(120)}$`]];
+  for (const [name, src] of hostile) {
+    const t = process.hrtime.bigint();
+    let out;
+    try { const f = superLinear(src); out = f ? f.growth : 'not judged'; } catch (e) { out = `threw ${e.constructor.name}`; }
+    const took = Number(process.hrtime.bigint() - t) / 1e6;
+    ok(`  a pattern written against the reader, ${name}: no throw, and back within a second`, !out.startsWith('threw') && took < 1000, `${out}; ${took.toFixed(0)} ms`);
+  }
 }
 
 console.log('\nblocking-work: regular expressions on request input');
@@ -1286,6 +1302,10 @@ console.log('\nblocking-work: regular expressions on request input');
     ok('  a cubic pattern on input cut to 2,000 characters is still reported; cut to 400, it is not', of("  res.json(/.*(?:.*=.*)/.test(String(req.body.rule).slice(0, 2000)));") === 'cubic 3' && of("  res.json(/.*(?:.*=.*)/.test(String(req.body.rule).slice(0, 400)));") === '', of("  res.json(/.*(?:.*=.*)/.test(String(req.body.rule).slice(0, 2000)));"));
   }
   expectFindings('A repeat inside a repeat behind a quadratic start: warning, and sliced input does not excuse it', app("  res.json(/\\b(?:j+[eaiou]+(j+[aeiou]*)*)\\b/i.test(String(req.body.text).slice(0, 500)));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+  {
+    const r = expectFindings('A pattern written against the reader beside a slow one: the scan completes and the slow one is reported', app("  res.json([HUGE.test(req.body.a), DEEP.test(req.body.a), /^(a+)+$/.test(req.body.b)]);", `const HUGE = /(?:(?:(?:a{50000}){50000}){50000})b+$/;\nconst DEEP = /${'\\w*'.repeat(500)}$/;`), [['warning', 'src/app.js', 6, 'guided']], BW);
+    ok('  the pattern too long to read is counted as skipped', r.erlang.checks['blocking-work'].skipped.regexTooLong === 1, JSON.stringify(r.erlang.checks['blocking-work'].skipped));
+  }
   expectFindings('With no request handler, patterns are not judged', { 'scripts/clean.js': "export const ok = (s) => /^(a+)+$/.test(s);\n" }, [], BW);
 }
 

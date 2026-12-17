@@ -53,7 +53,7 @@ import { perFile } from '../lib/isolate.js';
 import { findHandlers } from '../lib/handlers.js';
 import { databases } from '../lib/db.js';
 import { indexCalls, tracer } from '../lib/trace.js';
-import { superLinear } from '../lib/regex.js';
+import { superLinear, MAX_PATTERN } from '../lib/regex.js';
 import { finding, fingerprint } from '../core/finding.js';
 
 export const CHECK = 'blocking-work';
@@ -185,6 +185,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     const p = m && patternOf(m.pattern);
     if (!p) return;
     stats.regexes++;
+    if (p.source.length > MAX_PATTERN) { stats.skipped.regexTooLong = (stats.skipped.regexTooLong ?? 0) + 1; return; }
     const slow = superLinear(p.source, p.flags);
     if (!slow) return;
     const from = sizeOf(m.input);
