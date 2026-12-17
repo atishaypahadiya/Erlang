@@ -93,7 +93,12 @@
         "symbol": "saveHandle"
       },
       "fix": "guided",
-      "fixedInClean": "the pattern rewritten so a hyphen must sit between two runs"
+      "fixedInClean": "the pattern rewritten so a hyphen must sit between two runs",
+      "pattern": {
+        "source": "^(?:[a-z0-9]+-?)*$",
+        "flags": ""
+      },
+      "growth": "exponential"
     },
     {
       "id": "L09-7",
@@ -107,7 +112,13 @@
         "symbol": "saveName"
       },
       "fix": "guided",
-      "fixedInClean": "trimEnd()"
+      "fixedInClean": "trimEnd()",
+      "pattern": {
+        "source": "\\s+$",
+        "flags": ""
+      },
+      "growth": "quadratic",
+      "degree": 2
     },
     {
       "id": "L09-8",
@@ -121,7 +132,12 @@
         "symbol": "saveBio"
       },
       "fix": "guided",
-      "fixedInClean": "[^>]* in place of the alternation"
+      "fixedInClean": "[^>]* in place of the alternation",
+      "pattern": {
+        "source": "<(?:.|\\s)*?>",
+        "flags": "g"
+      },
+      "growth": "exponential"
     },
     {
       "id": "L09-9",
@@ -135,12 +151,18 @@
         "symbol": "searchProfiles"
       },
       "fix": "guided",
-      "fixedInClean": "the fraction made a group that needs its dot"
+      "fixedInClean": "the fraction made a group that needs its dot",
+      "pattern": {
+        "source": "^\\d+\\.?\\d*$",
+        "flags": ""
+      },
+      "growth": "quadratic",
+      "degree": 2
     },
     {
       "id": "L09-10",
       "check": "blocking-work",
-      "title": "Two repeats side by side through a group, .*(?:.*=.*): the tail of the rule in Cloudflare's outage of 2 July 2019",
+      "title": "Two repeats side by side through a group in a pattern that may start anywhere, .*(?:.*=.*): cubic, the tail of the rule in Cloudflare's outage of 2 July 2019",
       "severity": "warning",
       "where": {
         "file": "src/routes/profiles.js",
@@ -149,7 +171,13 @@
         "symbol": "saveFilter"
       },
       "fix": "guided",
-      "fixedInClean": "includes"
+      "fixedInClean": "includes",
+      "pattern": {
+        "source": ".*(?:.*=.*)",
+        "flags": ""
+      },
+      "growth": "cubic",
+      "degree": 3
     },
     {
       "id": "L09-11",
@@ -163,7 +191,12 @@
         "symbol": "saveComment"
       },
       "fix": "guided",
-      "fixedInClean": "one way to split a run of j"
+      "fixedInClean": "one way to split a run of j",
+      "pattern": {
+        "source": "\\b(?:j+[eaiou]+(j+[aeiou]*)*)\\b",
+        "flags": "i"
+      },
+      "growth": "exponential"
     }
   ],
   "decoys": [

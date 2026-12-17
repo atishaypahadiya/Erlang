@@ -573,6 +573,20 @@
       ],
       "description": "blocking-work: what the synchronous call blocks on; regex for a pattern whose matching time grows faster than its input."
     },
+    "growth": {
+      "enum": [
+        "exponential",
+        "quadratic",
+        "cubic",
+        "polynomial"
+      ],
+      "description": "blocking-work, regex: how the pattern's matching time grows with its input's length."
+    },
+    "degree": {
+      "type": "integer",
+      "minimum": 2,
+      "description": "blocking-work, regex: the power of the input's length the matching time grows as (2 quadratic, 3 cubic); absent when the growth is exponential. It is the number of unbounded repeats in a row over the same characters, plus one when the pattern may start anywhere and the row begins it."
+    },
     "payload": {
       "enum": [
         "select-star",

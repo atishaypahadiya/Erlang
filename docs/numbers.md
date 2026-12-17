@@ -70,4 +70,9 @@ Source: one run on 16 December 2026 on the Mac, Node 26.13.1, timing `RegExp.pro
 | `/\s+$/` (quadratic) | 10,000 spaces and an `x` | 42 ms |
 | `/\s+$/` | 100,000 spaces and an `x` | 4.1 s |
 | `/^\d+\.?\d*$/` (quadratic) | 100,000 digits and an `x` | 3.0 s |
+| `/.*(?:.*=.*)/` (cubic) | 464 `a` | 20 ms |
+| `/.*(?:.*=.*)/` | 2,000 `a` | 1.4 s |
+| `/.*(?:.*=.*)/` | 4,000 `a` | 10.8 s |
 | `/^(a+b)+$/` (linear) | 100,000 `a` and a `!` | 0.1 ms |
+
+The degree `blocking-work` reports is checked by measurement in `scripts/unit-test.js`: each pattern on its slow input at three lengths, each twice the last, and the slope of log time on log length. On this run the quadratic patterns measured 1.81 to 2.01, and the cubic ones 2.83 to 3.03, Cloudflare's among them at 2.90.

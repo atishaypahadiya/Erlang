@@ -27,11 +27,13 @@
 //     by side, a pattern that starts with a repeat and may start anywhere),
 //     applied to request input through test, exec, match, matchAll,
 //     replace, replaceAll, search or split. The pattern is a literal, a
-//     const that holds one, or new RegExp of a string literal. A quadratic
-//     pattern is not reported when the input is cut to REGEX_SAFE_LENGTH
-//     characters or fewer first, by slice or substring from 0 or by an
-//     earlier `if (x.length > N)` that returns or throws; a cut does not
-//     clear an exponential one, which a few dozen characters make slow.
+//     const that holds one, or new RegExp of a string literal. A pattern
+//     whose time is a power of the input's length is not reported when the
+//     input is cut first to a length it is quick on (REGEX_SAFE_LENGTH
+//     characters for the square, fewer for a higher power: safeLength), by
+//     slice or substring from 0 or by an earlier `if (x.length > N)` that
+//     returns or throws; a cut does not clear an exponential one, which a
+//     few dozen characters make slow.
 //     Guided only. Kerckhoffs owns the attacker's side of the same line.
 // Only code a request handler reaches is judged. With no request handler
 // found, nothing is reported: synchronous calls are ordinary in scripts and
@@ -59,6 +61,13 @@ const SMALL_RANDOM = 1024;
 // A quadratic pattern on 10,000 characters holds the thread about 40 ms
 // (Node 26.13.1, docs/numbers.md); on 100,000, about 4 s.
 export const REGEX_SAFE_LENGTH = 10000;
+// The same budget at a higher power: n^k is what 10,000^2 is at
+// n = 10,000^(2/k), which is 464 characters for a cubic pattern.
+export const safeLength = (degree) => Math.floor(REGEX_SAFE_LENGTH ** (2 / degree));
+const COUNT = { 2: 'two', 3: 'three', 4: 'four' };
+const POWER = { 2: 'square', 3: 'cube' };
+// docs/numbers.md, Regular expressions.
+const MEASURED = { 2: 'about 4 s on 100,000 characters', 3: 'about 1.3 s on 2,000 characters and 10 s on 4,000' };
 const REGEX_ON_PATTERN = new Set(['test', 'exec']);
 const REGEX_ON_STRING = new Set(['match', 'matchAll', 'replace', 'replaceAll', 'search', 'split']);
 
@@ -88,7 +97,7 @@ const GUIDED_NOTE = {
   fs: 'Use node:fs/promises and await it, or read the file once at startup if it does not change (OVL-12). existsSync has no promise form: use fs.promises.access, or open the file and handle ENOENT.',
   child_process: 'Use execFile or spawn, promisified or with their events, so the request thread is free while the child runs (OVL-12).',
   bcrypt: 'Use bcrypt.hash and bcrypt.compare, which return promises, and await them (OVL-12).',
-  regex: 'Rewrite the pattern so that no run of characters can be split in more than one way, or cut the input to a length the pattern is quick on before it is matched (a quadratic pattern only: a cut does not help an exponential one). A fixed text is found with includes or indexOf, and a parser from a library reads an email address or a URL in linear time (OVL-13).',
+  regex: 'Rewrite the pattern so that no run of characters can be split in more than one way, or cut the input to a length the pattern is quick on before it is matched (where the time is a power of the length only: a cut does not help an exponential one). A fixed text is found with includes or indexOf, and a parser from a library reads an email address or a URL in linear time (OVL-13).',
   bcryptjs: 'Hash off the request thread: Node\'s crypto.scrypt (its callback form runs on the worker pool), the native bcrypt package, or bcryptjs in a worker thread. Existing bcrypt hashes need a migration path: verify a login with the old hash, then re-hash the password with the new scheme and store it, so each account moves over at its next login (OVL-12).',
 };
 
@@ -183,7 +192,7 @@ export function run(root, { handlers: brief = [] } = {}) {
     const reach = H.reach(n);
     if (!reach.length) { stats.skipped.outsideRequests++; return; }
     const cut = cutOf(m.input, n);
-    if (slow.growth === 'quadratic' && cut !== null && cut <= REGEX_SAFE_LENGTH) { stats.skipped.regexInputCut = (stats.skipped.regexInputCut ?? 0) + 1; return; }
+    if (slow.degree && cut !== null && cut <= safeLength(slow.degree)) { stats.skipped.regexInputCut = (stats.skipped.regexInputCut ?? 0) + 1; return; }
     let named;
     for (let f = n.parent; f && !named; f = f.parent) if (ts.isFunctionLike(f)) named = functionName(f);
     const who = named ?? `The ${reach[0].label} handler`;
@@ -193,18 +202,19 @@ export function run(root, { handlers: brief = [] } = {}) {
     const how = {
       nested: `${slow.part} is a repeat inside a repeat, so one run of characters can be split between the two in many ways`,
       alternation: `the alternatives in ${slow.part} match the same text, so each stretch of it can be read in more than one way`,
-      adjacent: `${slow.part} puts two repeats over the same characters side by side, so one run can be split between them at every position`,
+      adjacent: `${slow.part} puts ${COUNT[slow.repeats] ?? slow.repeats} repeats over the same characters side by side, so one run can be split between them at every position${slow.anywhere ? ', and the pattern may start anywhere, so it does that again from every starting position' : ''}`,
       unanchored: `the pattern starts with the repeat ${slow.part} and may start anywhere, so when the rest refuses it starts again one character later, over the same run`,
     }[slow.shape];
     const scale = slow.growth === 'exponential'
       ? 'each extra character about doubles it, so a few dozen characters hold the thread for seconds'
-      : `it grows with the square of the input's length: about 4 s on 100,000 characters${cut !== null ? `, and the input is cut at ${cut}, which is not short enough` : ''}`;
+      : `it grows with the ${POWER[slow.degree] ?? `power ${slow.degree}`} of the input's length: ${MEASURED[slow.degree] ?? 'a few hundred characters hold the thread for seconds'}${cut !== null ? `, and the input is cut at ${cut}, which is not short enough` : ''}`;
     findings.push({
       keyParts: [`${loc.file}#${loc.symbol ?? '<module>'}`, `regex.${slow.shape}`],
       locations: [loc], endpoints,
       message: `${who} matches request input (${from.text}) against /${p.source}/${p.flags} in code that ${labels.join(' and ')} run${labels.length > 1 ? '' : 's'}: ${how}. When the match fails, V8 tries them all on the request thread, and the time is ${slow.growth}: ${scale}. While it runs, the process serves no other request (Node.js, "Don't Block the Event Loop"; OVL-13).`,
       fix: { kind: 'guided', locations: [lineOnly(n), ...(lineOnly(p.node).line !== lineOnly(n).line || p.node.getSourceFile() !== n.getSourceFile() ? [lineOnly(p.node)] : [])], note: GUIDED_NOTE.regex },
       blocking: 'regex',
+      growth: slow.growth, degree: slow.degree,
       rule: 'OVL-13',
       unresolved: false,
     });
@@ -427,7 +437,7 @@ export function run(root, { handlers: brief = [] } = {}) {
       detection: ['static'],
       rules: [f.rule ?? 'OVL-12'],
       where: { locations: f.locations, ...(f.endpoints.length ? { endpoints: f.endpoints } : {}) },
-      extension: { strength: f.rule === 'OVL-13' ? 'MUST' : 'SHOULD', blocking: f.blocking, fix: f.fix },
+      extension: { strength: f.rule === 'OVL-13' ? 'MUST' : 'SHOULD', blocking: f.blocking, ...(f.growth ? { growth: f.growth } : {}), ...(f.degree ? { degree: f.degree } : {}), fix: f.fix },
     });
   });
   return { findings: out, run: stats };

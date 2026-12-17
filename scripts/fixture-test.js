@@ -91,6 +91,12 @@ function runFixture(id) {
     write(join(OUT, id, twin, 'report.json'), reports[twin]);
     problems.push(...problemsOf(reports[twin], `${id}/${twin}`));
   }
+  // A row may state how its pattern's time grows; the finding at its place
+  // must say the same, so a degree read wrong fails the pair.
+  for (const d of spec.defects.filter((x) => x.growth)) {
+    const f = reports.planted.findings.find((x) => x.where.locations.some((l) => l.file === d.where.file && l.line === d.where.line));
+    if (f && (f.erlang.growth !== d.growth || (f.erlang.degree ?? null) !== (d.degree ?? null))) problems.push(`${id}: ${d.id}: expected ${d.growth}${d.degree ? `, degree ${d.degree}` : ''}; the finding says ${f.erlang.growth}${f.erlang.degree ? `, degree ${f.erlang.degree}` : ''}`);
+  }
   if (exitCode(reports.clean) !== 0) problems.push(`${id}/clean: the clean twin would exit ${exitCode(reports.clean)}, not 0`);
   return { fixture: id, check: spec.check, plan: spec.form ? `${spec.plan}, ${spec.form}` : spec.plan, ...score(spec, reports), problems };
 }

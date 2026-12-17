@@ -1193,21 +1193,69 @@ console.log('\nregular expressions: which patterns grow faster than their input'
   const ms = (re, text) => { const t = process.hrtime.bigint(); re.test(text); return Number(process.hrtime.bigint() - t) / 1e6; };
   // Each named pattern must be slow on the input Erlang says is slow, and
   // quick on the same number of characters it accepts: the rule's claim, run.
+  // [source, growth, shape, repeats for the timing, degree]
   const slow = [['^(a+)+$', 'exponential', 'nested'], ['^(\\w+\\s?)*$', 'exponential', 'nested'], ['^(\\d+\\.?)+$', 'exponential', 'nested'], ['^(?:[a-z0-9]+-?)*$', 'exponential', 'nested'], ['^(a|b+)+$', 'exponential', 'nested'],
     ['^(.|\\s)*x$', 'exponential', 'alternation'], ['<(?:.|\\s)*?>', 'exponential', 'alternation'], ['^"([^"]|\\\\.)*"$', 'exponential', 'alternation'],
-    ['^\\d+\\.?\\d*$', 'quadratic', 'adjacent'], ['^\\s*\\s*x', 'quadratic', 'adjacent'], ['\\s+$', 'quadratic', 'unanchored'], ['\\d+px', 'quadratic', 'unanchored'], ['^\\s+|\\s+$', 'quadratic', 'unanchored'],
-    // Cloudflare, 2 July 2019: the rule's tail, then the rule. Two repeats side by side through a group; cubic in practice, so fewer repeats.
-    ['.*(?:.*=.*)', 'quadratic', 'adjacent', 1200], [String.raw`(?:(?:\"|'|\]|\}|\\|\d|(?:nan|infinity|true|false|null|undefined|symbol|math)|\`|\-|\+)+[)]*;?((?:\s|-|~|!|{}|\|\||\+)*.*(?:.*=.*)))`, 'quadratic', 'adjacent', 1200],
-    ['^(\\d+)(\\.?)(\\d*)$', 'quadratic', 'adjacent'], ['^.*=.*$', 'quadratic', 'adjacent'],
+    ['^\\d+\\.?\\d*$', 'quadratic', 'adjacent', 20000, 2], ['^\\s*\\s*x', 'quadratic', 'adjacent', 20000, 2], ['\\s+$', 'quadratic', 'unanchored', 20000, 2], ['\\d+px', 'quadratic', 'unanchored', 20000, 2], ['^\\s+|\\s+$', 'quadratic', 'unanchored', 20000, 2],
+    ['^(\\d+)(\\.?)(\\d*)$', 'quadratic', 'adjacent', 20000, 2], ['^.*=.*$', 'quadratic', 'adjacent', 20000, 2], ['x\\d+\\d+$', 'quadratic', 'adjacent', 20000, 2],
+    // Three repeats in a row, and two in a row in a pattern that may start anywhere: the starting position is the third.
+    ['^a*a*a*$', 'cubic', 'adjacent', 1200, 3], ['^\\w+\\s*\\w*\\d*!', 'cubic', 'adjacent', 1200, 3], ['\\d+\\.?\\d*$', 'cubic', 'adjacent', 1200, 3], ['^.*.*=.*x', 'cubic', 'adjacent', 1200, 3],
+    // Cloudflare, 2 July 2019: the rule's tail, then the rule. Two repeats side by side through a group, from every starting position; anchored, it is the two alone.
+    ['.*(?:.*=.*)', 'cubic', 'adjacent', 1200, 3], [String.raw`(?:(?:\"|'|\]|\}|\\|\d|(?:nan|infinity|true|false|null|undefined|symbol|math)|\`|\-|\+)+[)]*;?((?:\s|-|~|!|{}|\|\||\+)*.*(?:.*=.*)))`, 'cubic', 'adjacent', 1200, 3],
+    ['^.*(?:.*=.*)', 'quadratic', 'adjacent', 20000, 2],
+    ['a*a*a*$', 'polynomial', 'adjacent', 300, 4],
     // Wikimedia ORES, 23 June 2017: between word boundaries, as it ran, the repeat inside a repeat is what is named, though a quadratic start comes first.
     ['\\b(?:j+[eaiou]+(j+[aeiou]*)*)\\b', 'exponential', 'nested'], ['j+[eaiou]+(j+[aeiou]*)*$', 'exponential', 'nested'], ['^\\d+\\.?\\d*(a+)+$', 'exponential', 'nested'],
     // Alone, nothing after its last repeat can refuse, so only its start is slow.
-    ['j+[eaiou]+(j+[aeiou]*)*', 'quadratic', 'unanchored']];
-  for (const [src, growth, shape, repeats] of slow) {
+    ['j+[eaiou]+(j+[aeiou]*)*', 'quadratic', 'unanchored', 20000, 2]];
+  for (const [src, growth, shape, repeats, degree = null] of slow) {
     const f = superLinear(src);
-    const n = repeats ?? (growth === 'exponential' ? 24 : 20000);
+    const n = repeats ?? 24;
     const took = f ? ms(new RegExp(src), slowInput(f, n)) : 0;
-    ok(`/${src}/ is ${growth} (${shape}), and slow on its input`, !!f && f.growth === growth && f.shape === shape && took > 20, f ? `${f.growth} ${f.shape}; ${took.toFixed(0)} ms on ${n} repeats` : 'not named');
+    ok(`/${src}/ is ${growth}${degree ? `, degree ${degree}` : ''} (${shape}), and slow on its input`, !!f && f.growth === growth && f.degree === degree && f.shape === shape && took > 20, f ? `${f.growth} ${f.degree ?? ''} ${f.shape}; ${took.toFixed(0)} ms on ${n} repeats` : 'not named');
+  }
+
+  // The degree is a claim about time, so it is measured: each pattern on
+  // its own slow input at three lengths, each twice the last, the fastest of
+  // three runs at each, and the slope of log time on log length. The lengths
+  // start where one match takes 8 ms, which puts the constant terms below
+  // the fit. An exponential pattern has no slope: two more characters must
+  // cost 1.8 times as much, where the fourth power at 20 characters would
+  // cost 1.5 times (Wikimedia's pattern, the slowest to grow here, costs
+  // about 2.4 times).
+  const least = (re, text) => Math.min(ms(re, text), ms(re, text), ms(re, text));
+  const slopeOf = (src, flags = '') => {
+    const f = superLinear(src, flags);
+    const re = new RegExp(src, flags.replace(/[gy]/g, ''));
+    let n = 64;
+    while (least(re, slowInput(f, n)) < 8 && n < 1 << 22) n *= 2;
+    const [a, , c] = [n, n * 2, n * 4].map((k) => least(re, slowInput(f, k)));
+    return Math.log(c / a) / Math.log(4);
+  };
+  const doubles = (src, flags = '') => {
+    const f = superLinear(src, flags);
+    const re = new RegExp(src, flags.replace(/[gy]/g, ''));
+    let n = 8;
+    while (least(re, slowInput(f, n)) < 8 && n < 40) n++;
+    return least(re, slowInput(f, n + 2)) / least(re, slowInput(f, n));
+  };
+  for (const [src, , , , degree] of slow.filter((x) => x[4] && x[4] <= 3)) {
+    const slope = slopeOf(src);
+    ok(`  measured: /${src.length > 40 ? `${src.slice(0, 37)}...` : src}/ grows as n^${slope.toFixed(2)}, degree ${degree}`, Math.abs(slope - degree) < 0.5, `slope ${slope.toFixed(2)}`);
+  }
+  const l09 = JSON.parse(readFileSync(join(ROOT, 'fixtures', 'L09-blocking-work', 'defects.json'), 'utf8')).defects.filter((d) => d.pattern);
+  const plantedSource = readFileSync(join(ROOT, 'fixtures', 'L09-blocking-work', 'planted', 'src', 'routes', 'profiles.js'), 'utf8').split('\n');
+  ok('L09 plants six patterns, each row with its pattern as the planted line has it', l09.length === 6 && l09.every((d) => plantedSource[d.where.line - 1].includes(`/${d.pattern.source}/${d.pattern.flags}`) || plantedSource.some((line) => line.includes(`/${d.pattern.source}/${d.pattern.flags}`) && plantedSource[d.where.line - 1].includes(line.match(/const (\w+) =/)?.[1] ?? '\u0000'))), l09.map((d) => d.id).join(' '));
+  for (const d of l09) {
+    const f = superLinear(d.pattern.source, d.pattern.flags);
+    const same = !!f && f.growth === d.growth && (f.degree ?? null) === (d.degree ?? null);
+    if (d.degree) {
+      const slope = slopeOf(d.pattern.source, d.pattern.flags);
+      ok(`  ${d.id} /${d.pattern.source}/ is ${d.growth}, degree ${d.degree}, and measured it grows as n^${slope.toFixed(2)}`, same && Math.abs(slope - d.degree) < 0.5, f ? `${f.growth} ${f.degree}; slope ${slope.toFixed(2)}` : 'not named');
+    } else {
+      const ratio = doubles(d.pattern.source, d.pattern.flags);
+      ok(`  ${d.id} /${d.pattern.source}/ is exponential: two more characters cost ${ratio.toFixed(1)} times as much`, same && ratio > 1.8, f ? `${f.growth}; ratio ${ratio.toFixed(1)}` : 'not named');
+    }
   }
   const safe = ['^(a+b)+$', '^\\d+$', '^[a-z0-9]+(?:-[a-z0-9]+)*$', '^\\w+@\\w+\\.com$', '^(foo|bar)+$', '^\\d{4}-\\d{2}-\\d{2}$', '^a+', '^(a|ab)*$', '^\\s*$', '\\bfoo\\b', '^[^@]+@[^@]+$', '^/api/(\\w+)/(\\d+)$', '^(\\w+,)+$', '^\\d+(?:\\.\\d+)?$', '<[^>]*>', '\\s+', '^(a+)+', '[a-z', '\\bj+[aeiou]+(?:j+[aeiou]+)*j*\\b', '\\bj+[aeiou]+', '^(\\w+)=(\\d+)$', '^(?:a+)(?:b+)$'];
   const named = safe.filter((src) => superLinear(src));
@@ -1231,6 +1279,12 @@ console.log('\nblocking-work: regular expressions on request input');
   expectFindings('  a length check that does not leave: warning', app("  const q = req.query.q;\n  if (q.length > 64) console.log('long');\n  res.json(/^\\d+\\.?\\d*$/.test(q));"), [['warning', 'src/app.js', 7, 'guided']], BW);
   expectFindings('An exponential pattern on sliced input is still a warning', app("  res.json(/^(a+)+$/.test(req.body.s.slice(0, 100)));"), [['warning', 'src/app.js', 5, 'guided']], BW);
   expectFindings('Two repeats side by side through a group, on the body: warning', app("  res.json(/.*(?:.*=.*)/.test(req.body.rule));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+  {
+    const of = (body) => { const r = scanOf(subject(app(body)), BW); return r.findings.map((f) => `${f.erlang.growth} ${f.erlang.degree ?? '-'}`).join(','); };
+    ok('  it is reported as cubic, degree 3, and the message says the cube', of("  res.json(/.*(?:.*=.*)/.test(req.body.rule));") === 'cubic 3' && /three|cube/.test(scanOf(subject(app("  res.json(/.*(?:.*=.*)/.test(req.body.rule));")), BW).findings[0].message), of("  res.json(/.*(?:.*=.*)/.test(req.body.rule));"));
+    ok('  a quadratic pattern carries degree 2, an exponential one no degree', of("  res.json(/^\\d+\\.?\\d*$/.test(req.body.n));") === 'quadratic 2' && of("  res.json(/^(a+)+$/.test(req.body.n));") === 'exponential -', '');
+    ok('  a cubic pattern on input cut to 2,000 characters is still reported; cut to 400, it is not', of("  res.json(/.*(?:.*=.*)/.test(String(req.body.rule).slice(0, 2000)));") === 'cubic 3' && of("  res.json(/.*(?:.*=.*)/.test(String(req.body.rule).slice(0, 400)));") === '', of("  res.json(/.*(?:.*=.*)/.test(String(req.body.rule).slice(0, 2000)));"));
+  }
   expectFindings('A repeat inside a repeat behind a quadratic start: warning, and sliced input does not excuse it', app("  res.json(/\\b(?:j+[eaiou]+(j+[aeiou]*)*)\\b/i.test(String(req.body.text).slice(0, 500)));"), [['warning', 'src/app.js', 5, 'guided']], BW);
   expectFindings('With no request handler, patterns are not judged', { 'scripts/clean.js': "export const ok = (s) => /^(a+)+$/.test(s);\n" }, [], BW);
 }
