@@ -407,14 +407,29 @@ for (const d of PLANTEDS) {
   for (const o of d.outliers ?? []) console.log(`OUTLIER  ${spec.fixture} ${spec.form} load ${o}`);
   if (!d.ok) say(false, 'planted margin', d.line);
 }
-// A form's acceptance condition on its clean twin (load.json step
-// "cleanMax", the owner, 20 November 2026; L09's export): the clean twin's
-// measured value at most cleanMax in every pair. Over it, the form itself is
-// wrong (its clean twin near saturation), whatever the verdicts.
+// A form's acceptance conditions on its clean twin (load.json step
+// "cleanMax", the owner, 20 November 2026; L09's export). Over them the form
+// itself is wrong (its clean twin near saturation), whatever the verdicts.
+// The bar is on the median of the pairs, not on each (the owner, 17 December
+// 2026): of 30 clean pairs in six CI runs, 29 held the loop 3 to 44 ms and
+// one 157 ms, a stall on the runner, against a planted 660 to 673 ms in the
+// same run; a bar on every pair fails one run in six on that. Every pair is
+// still printed, and one over the bar is named. What keeps the twins apart
+// is then held on every pair: the planted value at least CLEAN_MEDIAN_RATIO
+// times the clean twin's median.
+const CLEAN_MEDIAN_RATIO = 5;
 for (const step of spec.steps.filter((x) => x.cleanMax !== undefined)) {
-  const values = raw.repeats.map((rep) => METRICS[step.metric].of(stepOf(rep, 'clean', step.id)));
-  const over = values.filter((v) => v > step.cleanMax);
-  say(!over.length, `acceptance: step ${step.id}, the clean twin's ${METRICS[step.metric].what} at most ${step.cleanMax} in every pair`, `clean ${JSON.stringify(values.map((v) => Number(v.toFixed(4))))}${over.length ? `; ${over.length} of ${values.length} pairs over` : ''}`);
+  const of = (twin) => raw.repeats.map((rep) => METRICS[step.metric].of(stepOf(rep, twin, step.id)));
+  const clean = of('clean');
+  const planted = of('planted');
+  const mid = median(clean);
+  const what = METRICS[step.metric].what;
+  const shown = `clean ${JSON.stringify(clean.map((v) => Number(v.toFixed(4))))}, median ${num4(mid)}`;
+  clean.forEach((v, k) => { if (v > step.cleanMax) console.log(`OUTLIER  ${spec.fixture} ${spec.form} load clean step ${step.id} (${step.metric}): pair ${k + 1}: ${num4(v)}, over the clean twin's bar ${step.cleanMax}; the bar is on the median, ${num4(mid)}`); });
+  const over = clean.map((v, k) => (v > step.cleanMax ? k + 1 : 0)).filter(Boolean);
+  say(mid <= step.cleanMax, `acceptance: step ${step.id}, the clean twin's ${what} at most ${step.cleanMax} on the median of its pairs`, `${shown}${over.length ? `; over the bar in pair(s) ${over.join(', ')}` : ''}`);
+  const short = planted.map((v, k) => (v >= CLEAN_MEDIAN_RATIO * mid ? 0 : k + 1)).filter(Boolean);
+  say(!short.length, `acceptance: step ${step.id}, the planted twin's ${what} at least ${CLEAN_MEDIAN_RATIO} times the clean twin's median in every pair`, `planted ${JSON.stringify(planted.map((v) => Number(v.toFixed(4))))} against ${CLEAN_MEDIAN_RATIO} times ${num4(mid)}${short.length ? `; short in pair(s) ${short.join(', ')}` : ''}`);
 }
 // Both twins answer every request (the planted twin since 20 November 2026,
 // the clean twin and a step's background since 0.2.1, as the trace stops on
