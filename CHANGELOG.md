@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Four additions that read what a deployed app's own code does to its capacity, on fixtures which plant 135 defects: the static checks find all 135; the trace finds 65, with 2 documented expected misses and 68 it does not exercise; the load forms find 33, with 1 documented expected miss and 101 they do not exercise.
+Four additions that read what a deployed app's own code does to its capacity, on fixtures which plant 135 defects: the static checks find all 135; the trace finds 71, with 2 documented expected misses and 62 it does not exercise; the load forms find 33, with 1 documented expected miss and 101 they do not exercise.
 
 - **Added: `client-load`.** It reads React code for load nobody asked for: a `useEffect` that calls the API on every render (CLT-01), `setInterval` polling that goes on in hidden tabs (CLT-02), SWR and TanStack Query hooks on their refetch defaults for an endpoint of the project whose handler reads the database (CLT-03), and a WebSocket that reconnects with no jitter (CLT-04).
 - **Added: `dynamic-page`.** For the Next.js App Router without Cache Components: a layout whose request read makes pages under it dynamic that read nothing themselves (RND-01), an uncached fetch on a page that does not read the request (RND-02), and `force-dynamic` or `revalidate = 0` on such a page (RND-03).
