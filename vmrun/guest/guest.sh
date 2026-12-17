@@ -53,6 +53,26 @@ fetch() {
   echo "$sha  $to" | sha256sum -c - >/dev/null
 }
 
+upstream_dns() {
+  local servers
+  servers=$(awk '$1 == "nameserver" { printf "%s ", $2 }' /run/systemd/resolve/resolv.conf)
+  [[ -n $servers ]] || { echo "guest: no upstream resolver in /run/systemd/resolve/resolv.conf" >&2; return 2; }
+  echo "$servers"
+}
+
+# A fresh name each time, so a cached answer cannot pass for a query that
+# got out.
+dns_closed() {
+  local who name
+  for who in root "$APP_USER"; do
+    name=vmrun-$(date +%s%N)-$who.example.com
+    if runuser -u "$who" -- getent hosts "$name" >/dev/null 2>&1 || runuser -u "$who" -- getent hosts example.com >/dev/null 2>&1; then
+      echo "guest: $who can resolve names past the proxy; not installing" >&2
+      return 3
+    fi
+  done
+}
+
 provision() {
   mkdir -p /opt/vmrun/tools
   export DEBIAN_FRONTEND=noninteractive
@@ -84,6 +104,10 @@ provision() {
     echo 'cache deny all'
     echo 'access_log /var/log/squid/access.log squid'
     echo 'shutdown_lifetime 1 seconds'
+    # The proxy asks the upstream resolver itself, and only for hosts it
+    # allows: the install wall lets no other process send a DNS query out, so
+    # a name cannot carry data out of the VM.
+    echo "dns_nameservers $(upstream_dns)"
   } > /etc/squid/squid.conf
   jq -r '(.egress // [])[]' "$R" > /etc/squid/vmrun-allow.txt
   systemctl restart squid
@@ -96,8 +120,8 @@ provision() {
   fi
 }
 
-# Install-phase wall: only the proxy and the resolver reach the outside, and
-# the proxy passes only the recipe's hosts. ssh replies stay open so the host
+# Install-phase wall: only the proxy reaches the outside, DNS included, and
+# it passes and resolves only the recipe's hosts. ssh replies stay open so the host
 # can still drive the VM.
 wall_install() {
   local w; w=$(wan)
@@ -110,7 +134,6 @@ table inet vmrun {
     oifname "lo" accept
     oifname "$w" tcp sport 22 accept
     oifname "$w" meta skuid "proxy" accept
-    oifname "$w" meta skuid "systemd-resolve" meta l4proto { tcp, udp } th dport 53 accept
     oifname "$w" drop
   }
   chain fwd {
@@ -181,6 +204,8 @@ install_stage() {
   local dir; dir=$WORK/$(recipe '.dir // ""')
   phase clone clone
   phase wall-install wall_install
+  resolvectl flush-caches
+  phase dns-closed dns_closed
   phase install as_app bash -c "cd '$dir' && $(recipe .install)"
   if [[ $(recipe '.build // ""') != "" ]]; then
     phase build as_app env $(app_env) bash -c "cd '$dir' && $(recipe .build)"
