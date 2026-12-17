@@ -70,6 +70,15 @@ dns_closed() {
       echo "guest: $who can resolve names past the proxy; not installing" >&2
       return 3
     fi
+  done  # Through the proxy too: a name it does not allow and a bare address must
+  # both be refused, and refused without the proxy asking anyone about them.
+  local target code
+  for target in "https://vmrun-$(date +%s%N).example.com/" https://1.1.1.1/ "http://vmrun-$(date +%s%N).example.com/" http://192.168.5.2/; do
+    code=$(runuser -u "$APP_USER" -- curl -s -o /dev/null -w '%{http_code}' --max-time 5 --proxy "$PROXY" "$target" || true)
+    if [[ $code != 403 && $code != 000 ]]; then
+      echo "guest: the proxy passed $target (HTTP $code); not installing" >&2
+      return 3
+    fi
   done
 }
 
@@ -98,8 +107,16 @@ provision() {
 
   {
     echo 'http_port 127.0.0.1:3128'
-    echo 'acl allowed dstdomain "/etc/squid/vmrun-allow.txt"'
-    echo 'http_access allow localhost allowed'
+    # -n: the host a request names is matched as text. Without it squid
+    # looks an address up before refusing it, and that lookup is a way out.
+    echo 'acl allowed dstdomain -n "/etc/squid/vmrun-allow.txt"'
+    echo 'acl by_address dstdom_regex -n ^[0-9.]+$ ^\[ :.*:'
+    echo 'acl CONNECT method CONNECT'
+    echo 'acl tls port 443'
+    echo 'http_access deny by_address'
+    echo 'http_access deny CONNECT !tls'
+    echo 'http_access deny !allowed'
+    echo 'http_access allow localhost'
     echo 'http_access deny all'
     echo 'cache deny all'
     echo 'access_log /var/log/squid/access.log squid'
