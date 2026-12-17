@@ -237,6 +237,21 @@
       },
       "growth": "quadratic",
       "degree": 2
+    },
+    {
+      "id": "L09-14",
+      "check": "blocking-work",
+      "title": "A cookie read with a pattern built around its name, which comes from the query string unescaped: a name such as (a+)+$ makes the match exponential in the Cookie header. The reader of axios before 1.16.0 (GHSA-hfxv-24rg-xrqf)",
+      "severity": "warning",
+      "where": {
+        "file": "src/routes/preferences.js",
+        "line": 10,
+        "column": 17,
+        "symbol": "readCookie"
+      },
+      "fix": "guided",
+      "fixedInClean": "the name escaped with escape-string-regexp before it goes into the pattern",
+      "growth": "exponential"
     }
   ],
   "decoys": [
@@ -382,6 +397,24 @@
         "file": "src/routes/profiles.js",
         "line": 78,
         "column": 28
+      }
+    },
+    {
+      "id": "L09-d17",
+      "title": "A pattern built around request input that escape-string-regexp escaped first",
+      "where": {
+        "file": "src/routes/preferences.js",
+        "line": 22,
+        "column": 75
+      }
+    },
+    {
+      "id": "L09-d18",
+      "title": "A pattern built around request input escaped by hand, with a replace whose replacement is \\$&",
+      "where": {
+        "file": "src/routes/preferences.js",
+        "line": 30,
+        "column": 75
       }
     }
   ]

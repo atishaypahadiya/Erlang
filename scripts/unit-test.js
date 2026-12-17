@@ -1287,15 +1287,46 @@ console.log('\nregular expressions: which patterns grow faster than their input'
 console.log('\nblocking-work: regular expressions on request input');
 {
   const BW = ['blocking-work'];
+  const { superLinear } = await import('../lib/regex.js');
+  const { nodeOf } = await import('../checks/blocking-work.js');
   const app = (body, top = '') => ({ 'src/app.js': `import express from 'express';\nconst app = express();\n${top}\napp.post('/x', (req, res) => {\n${body}\n});\napp.listen(3000);\n` });
   expectFindings('An exponential pattern in a const, tested on the body: warning, guided', app('  res.json(SLUG.test(req.body.slug));', 'const SLUG = /^(?:[a-z0-9]+-?)*$/;'), [['warning', 'src/app.js', 5, 'guided']], BW);
   expectFindings('  through new RegExp of a string literal', app("  res.json(new RegExp('^(a+)+$').test(req.query.q));"), [['warning', 'src/app.js', 5, 'guided']], BW);
   expectFindings('  through match and replace on the input', app("  const a = req.body.a.match(/^(\\w+\\s?)*$/);\n  res.json([a, String(req.body.b).replace(/\\s+$/, '')]);"), [['warning', 'src/app.js', 5, 'guided'], ['warning', 'src/app.js', 6, 'guided']], BW);
   expectFindings('  on a value that is not request input: nothing', app("  res.json(/^(a+)+$/.test(process.env.NAME));"), [], BW);
   expectFindings('  a linear pattern on request input: nothing', app("  res.json(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(req.body.slug));"), [], BW);
-  expectFindings('  a pattern built from a variable is not read: nothing', app("  res.json(new RegExp(req.body.pattern).test(req.body.text));"), [], BW);
-  // axios before 1.16.0 read a cookie this way (lib/helpers/cookies.js, GHSA-hfxv-24rg-xrqf): the name can carry a repeat inside a repeat, and no pattern is in the code to read.
-  expectFindings('  a cookie read with a pattern built around its name, as axios 1.15.2 did: not read, nothing (a documented limit)', app("  const match = String(req.headers.cookie).match(new RegExp('(?:^|; )' + req.query.name + '=([^;]*)'));\n  res.json(match ? decodeURIComponent(match[1]) : null);"), [], BW);
+  {
+    const cookie = "  const match = String(req.headers.cookie).match(new RegExp('(?:^|; )' + req.query.name + '=([^;]*)'));\n  res.json(match ? decodeURIComponent(match[1]) : null);";
+    const noteOf = (r) => r.findings[0]?.erlang.fix.note ?? '';
+    // axios before 1.16.0 read a cookie this way (lib/helpers/cookies.js, GHSA-hfxv-24rg-xrqf).
+    const none = expectFindings('A pattern built around request input, as axios 1.15.2 read a cookie: warning, guided', app(cookie), [['warning', 'src/app.js', 5, 'guided']], BW);
+    ok('  it is reported as exponential, and with no Node version named the fix names both escapes', none.findings[0]?.erlang.growth === 'exponential' && /RegExp\.escape\(value\) on Node 24 or later, or the escape-string-regexp package/.test(noteOf(none)), noteOf(none));
+    const old = scanOf(subject({ ...app(cookie), 'package.json': '{ "engines": { "node": ">=22" } }' }), BW);
+    ok('  package.json allows Node 22: the fix is escape-string-regexp', /^Escape the input before it goes into the pattern, so that it is matched as the text it is: the escape-string-regexp package \(package\.json allows Node 22, which has no RegExp\.escape/.test(noteOf(old)), noteOf(old));
+    const recent = scanOf(subject({ ...app(cookie), '.nvmrc': 'v24.3.0\n' }), BW);
+    ok('  .nvmrc names Node 24: the fix is RegExp.escape', /: RegExp\.escape\(value\), which this project's Node has \(\.nvmrc asks for v24\.3\.0/.test(noteOf(recent)), noteOf(recent));
+    ok('  nodeOf: the lowest major a range allows; a range with only an upper bound, or none, says nothing', nodeOf(subject({ 'package.json': '{ "engines": { "node": "^20.11.0 || >=22" } }' }))?.major === 20 && nodeOf(subject({ 'package.json': '{ "engines": { "node": "<25" } }' })) === null && nodeOf(subject({ '.nvmrc': 'lts/*\n' })) === null && nodeOf(subject({ 'package.json': '{ "engines": { "node": ">=24" } }', '.nvmrc': '22\n' }))?.major === 24);
+    expectFindings('  the whole source from the request, and a pattern held in a const and built with a template: warning each', app("  const word = new RegExp(`\\\\b${req.params.word}\\\\b`, 'i');\n  res.json([new RegExp(req.body.pattern).test('abc'), word.test(req.body.text)]);"), [['warning', 'src/app.js', 6, 'guided'], ['warning', 'src/app.js', 6, 'guided']], BW);
+    expectFindings('  through a function the handler calls with the value: warning, at the match', app('  res.json(find(String(req.headers.cookie), String(req.query.name)));', "function find(text, name) {\n  return text.match(new RegExp(name + '=([^;]*)'));\n}"), [['warning', 'src/app.js', 4, 'guided']], BW);
+    expectFindings('  escaped with escape-string-regexp, RegExp.escape or lodash: nothing', app("  res.json([new RegExp(`^${escapeStringRegexp(req.query.q)}`).test('abc'), new RegExp('^' + RegExp.escape(req.query.q)).test('abc'), new RegExp(_.escapeRegExp(req.query.q)).test('abc'), new RegExp(escapeRegExp(req.query.q)).test('abc')]);", "import escapeStringRegexp from 'escape-string-regexp';\nimport _ from 'lodash';\nimport { escapeRegExp } from 'lodash-es';"), [], BW);
+    expectFindings('  escaped by hand with a replace to \\$&, in a function of the project: nothing', app("  res.json('abc'.search(new RegExp(esc(req.query.q), 'i')));", "const esc = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');"), [], BW);
+    expectFindings('  a replace that escapes nothing is no escape: warning', app("  res.json('abc'.search(new RegExp(req.query.q.replace(/\\s/g, ''), 'i')));"), [['warning', 'src/app.js', 5, 'guided']], BW);
+    expectFindings('  a number made from the input, and a value that is not request input: nothing', app("  res.json([new RegExp('^v' + Number(req.query.n)).test('v1'), new RegExp(process.env.NAME + '$').test(req.query.q)]);"), [], BW);
+  }
+  {
+    const noteOf = (body, top) => scanOf(subject(app(body, top)), BW).findings[0]?.erlang.fix.note ?? '';
+    const plain = noteOf("  res.json(/^\\d+\\.?\\d*$/.test(req.query.q));");
+    ok('The fix for a slow pattern names RE2 and V8\'s flag, each with its catch', /RE2 \(the re2 package on npm, a native addon\) runs this one: it has no lookaheads, lookbehinds or backreferences/.test(plain) && /is experimental and is set for the whole process by a flag on node's command line, which NODE_OPTIONS does not accept: with --enable-experimental-regexp-engine-on-excessive-backtracks/.test(plain) && /or cut the input to a length/.test(plain), plain);
+    const look = noteOf("  res.json(/^(?=\\d)\\d+\\.?\\d*$/.test(req.query.q));");
+    ok('  a pattern with a lookahead: RE2 cannot run it, V8 does not take it over, and the rewrite or the length limit is the fix', /cannot run this pattern: it has no lookaheads, lookbehinds or backreferences, and the pattern uses a lookahead\. V8's experimental non-backtracking engine does not take this pattern over either \(a lookahead\), so the rewrite or the length limit is the fix\.$/.test(look), look);
+    const back = noteOf("  res.json(/^(a+)+\\s(\\w)\\2$/.test(req.query.q));");
+    ok('  an exponential one with a backreference: the rewrite is the fix', /the pattern uses a backreference\..*\(a backreference\), so the rewrite is the fix\.$/.test(back), back);
+    const behind = noteOf("  res.json(/(?<=x)\\d+\\.?\\d*$/.test(req.query.q));");
+    ok('  a lookbehind: not RE2, and V8\'s engine can take it over', /the pattern uses a lookbehind\. V8's own non-backtracking engine can take it over, but it is experimental/.test(behind) && /Short of that, the rewrite or the length limit is the fix\.$/.test(behind), behind);
+    const flagged = noteOf("  res.json(/^\\d+\\.?\\d*$/iu.test(req.query.q));");
+    ok('  the i and u flags: RE2 runs it, V8\'s engine does not take it over', /RE2 \(the re2 package on npm, a native addon\) runs this one/.test(flagged) && /does not take this pattern over either \(its i flag and its u flag\)\.$/.test(flagged), flagged);
+    ok('  the reader says what a pattern uses', String(superLinear('(?<!x)(?=y)(a+)+$').uses) === 'lookahead,lookbehind' && superLinear('^(a+)+$').uses.length === 0 && String(superLinear('^(a+)+(b)\\2$').uses) === 'backreference');
+  }
   expectFindings('A quadratic pattern on input sliced to 200 characters: nothing', app("  res.json(String(req.body.name).slice(0, 200).replace(/\\s+$/, ''));"), [], BW);
   expectFindings('  sliced to 50,000: warning', app("  res.json(String(req.body.name).slice(0, 50000).replace(/\\s+$/, ''));"), [['warning', 'src/app.js', 5, 'guided']], BW);
   expectFindings('  after a length check that returns: nothing', app("  const q = req.query.q;\n  if (q.length > 64) return res.status(400).end();\n  res.json(/^\\d+\\.?\\d*$/.test(q));"), [], BW);
