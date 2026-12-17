@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 Four additions that read what a deployed app's own code does to its capacity, on fixtures which plant 135 defects: the static checks find all 135; the trace finds 71, with 2 documented expected misses and 62 it does not exercise; the load forms find 33, with 1 documented expected miss and 101 they do not exercise.
 
