@@ -1250,7 +1250,7 @@ console.log('\nregular expressions: which patterns grow faster than their input'
   }
   const l09 = JSON.parse(readFileSync(join(ROOT, 'fixtures', 'L09-blocking-work', 'defects.json'), 'utf8')).defects.filter((d) => d.pattern);
   const plantedSource = readFileSync(join(ROOT, 'fixtures', 'L09-blocking-work', 'planted', 'src', 'routes', 'profiles.js'), 'utf8').split('\n');
-  ok('L09 plants six patterns, each row with its pattern as the planted line has it', l09.length === 6 && l09.every((d) => plantedSource[d.where.line - 1].includes(`/${d.pattern.source}/${d.pattern.flags}`) || plantedSource.some((line) => line.includes(`/${d.pattern.source}/${d.pattern.flags}`) && plantedSource[d.where.line - 1].includes(line.match(/const (\w+) =/)?.[1] ?? '\u0000'))), l09.map((d) => d.id).join(' '));
+  ok('L09 plants eight patterns, each row with its pattern as the planted line has it', l09.length === 8 && l09.every((d) => plantedSource[d.where.line - 1].includes(`/${d.pattern.source}/${d.pattern.flags}`) || plantedSource.some((line) => line.includes(`/${d.pattern.source}/${d.pattern.flags}`) && plantedSource[d.where.line - 1].includes(line.match(/const (\w+) =/)?.[1] ?? '\u0000'))), l09.map((d) => d.id).join(' '));
   for (const d of l09) {
     const f = superLinear(d.pattern.source, d.pattern.flags);
     const same = !!f && f.growth === d.growth && (f.degree ?? null) === (d.degree ?? null);
@@ -1294,6 +1294,8 @@ console.log('\nblocking-work: regular expressions on request input');
   expectFindings('  on a value that is not request input: nothing', app("  res.json(/^(a+)+$/.test(process.env.NAME));"), [], BW);
   expectFindings('  a linear pattern on request input: nothing', app("  res.json(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(req.body.slug));"), [], BW);
   expectFindings('  a pattern built from a variable is not read: nothing', app("  res.json(new RegExp(req.body.pattern).test(req.body.text));"), [], BW);
+  // axios before 1.16.0 read a cookie this way (lib/helpers/cookies.js, GHSA-hfxv-24rg-xrqf): the name can carry a repeat inside a repeat, and no pattern is in the code to read.
+  expectFindings('  a cookie read with a pattern built around its name, as axios 1.15.2 did: not read, nothing (a documented limit)', app("  const match = String(req.headers.cookie).match(new RegExp('(?:^|; )' + req.query.name + '=([^;]*)'));\n  res.json(match ? decodeURIComponent(match[1]) : null);"), [], BW);
   expectFindings('A quadratic pattern on input sliced to 200 characters: nothing', app("  res.json(String(req.body.name).slice(0, 200).replace(/\\s+$/, ''));"), [], BW);
   expectFindings('  sliced to 50,000: warning', app("  res.json(String(req.body.name).slice(0, 50000).replace(/\\s+$/, ''));"), [['warning', 'src/app.js', 5, 'guided']], BW);
   expectFindings('  after a length check that returns: nothing', app("  const q = req.query.q;\n  if (q.length > 64) return res.status(400).end();\n  res.json(/^\\d+\\.?\\d*$/.test(q));"), [], BW);

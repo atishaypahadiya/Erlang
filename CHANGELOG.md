@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Two patterns from axios's own advisories join L09, on fixtures which plant 137 defects: the static checks find all 137; the trace finds 73, with 2 documented expected misses and 62 it does not exercise; the load forms find 33, with 1 documented expected miss and 103 they do not exercise.
+
+- **Added: fixtures.** Two rows in L09, each the pattern a published axios version shipped, with the fixed version's code as the clean twin and a trace step: the `data:` URL pattern of `fromDataURI` in 1.16.1 to 1.19.0 (GHSA-c29m-xwm3-cm6r), quadratic on a run of slashes with no comma, and the trailing-dot trim `/\.+$/` of `shouldBypassProxy` in 1.15.0 to 1.19.0 (GHSA-mghh-pgcx-3jjj), quadratic on a run of dots that does not end the host. `blocking-work` already named both shapes; no check changes.
+- **Known limit, now with a case.** axios before 1.16.0 built its cookie pattern from the cookie's name (GHSA-hfxv-24rg-xrqf). That is a pattern made at run time from a value, which `blocking-work` does not read, so it has no row; a unit case pins that it is not reported.
+
 ## 0.5.0
 
 Four additions that read what a deployed app's own code does to its capacity, on fixtures which plant 135 defects: the static checks find all 135; the trace finds 71, with 2 documented expected misses and 62 it does not exercise; the load forms find 33, with 1 documented expected miss and 101 they do not exercise.
