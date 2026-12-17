@@ -39,6 +39,7 @@
 //     backreferences, and V8's experimental non-backtracking engine, a flag
 //     on node's command line for the whole process. A pattern RE2 cannot
 //     run is told so, and keeps the rewrite or the length limit as its fix.
+//     Both claims are held to the engines in scripts/unit-test.js.
 //   - a pattern built at run time, new RegExp(...) or RegExp(...), whose
 //     source holds request input that was not escaped first: whoever sends
 //     the request writes part of the pattern (axios's cookie reader before
@@ -94,21 +95,42 @@ const DIGITS_ONLY = new Set(['Number', 'parseInt', 'parseFloat']);
 const USES = { lookahead: 'a lookahead', lookbehind: 'a lookbehind', backreference: 'a backreference' };
 const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]);
 
-// What a linear-time engine would do for one pattern, for the guided fix.
-// RE2's limits are its README's (node-re2 1.27); V8's are measured on Node
-// 26.13.1 (docs/numbers.md): with the flag set, a match moved to the
-// non-backtracking engine except under the i or u flag, a lookahead or a
-// backreference.
-export function engineNote(slow, flags) {
+// Why RE2 would not run the pattern as it is written, as phrases; none when
+// it would. scripts/unit-test.js compiles each pattern on RE2 (the re2
+// package, a devDependency) and holds this to what RE2 does.
+export function re2Stops(slow) {
   const uses = slow.uses ?? [];
+  const missing = uses.filter((u) => u in USES);
+  return [
+    ...(missing.length ? [`it has no lookaheads, lookbehinds or backreferences, and the pattern uses ${list(missing.map((u) => USES[u]))}`] : []),
+    ...(uses.includes('repeat-1000') ? ['it takes no repeat count over 1,000, counts inside counts multiplied'] : []),
+    ...(uses.includes('empty-class') ? ['it refuses an empty character class, [] or [^]'] : []),
+    ...(uses.includes('letter-escape') ? ['it refuses, or reads as something else, a backslash before a letter that JavaScript reads as the letter'] : []),
+  ];
+}
+// What keeps V8's non-backtracking engine from taking the pattern over,
+// measured on Node 26.13.1 (docs/numbers.md).
+export function v8Stops(slow, flags) {
+  const uses = slow.uses ?? [];
+  return [
+    ...(/i/.test(flags) ? ['its i flag'] : []),
+    ...(/[uv]/.test(flags) ? [`its ${/u/.test(flags) ? 'u' : 'v'} flag`] : []),
+    ...uses.filter((u) => u === 'lookahead' || u === 'backreference').map((u) => USES[u]),
+    ...(uses.includes('repeat-16') || uses.includes('repeat-1000') ? ['a repeat count over 16'] : []),
+  ];
+}
+
+// What a linear-time engine would do for one pattern, for the guided fix.
+export function engineNote(slow, flags) {
   const cut = slow.growth === 'exponential' ? 'the rewrite is the fix' : 'the rewrite or the length limit is the fix';
-  const re2 = uses.length
-    ? `RE2 (the re2 package on npm), whose matching time is linear in the input, cannot run this pattern: it has no lookaheads, lookbehinds or backreferences, and the pattern uses ${list(uses.map((u) => USES[u]))}`
+  const no = re2Stops(slow);
+  const re2 = no.length
+    ? `RE2 (the re2 package on npm), whose matching time is linear in the input, cannot run this pattern as it is written: ${no.join('; ')}`
     : 'Or keep the pattern and run it on an engine whose matching time is linear in the input. RE2 (the re2 package on npm, a native addon) runs this one: it has no lookaheads, lookbehinds or backreferences, none of which the pattern uses, and it always matches in Unicode mode, so compare its results on your own inputs first';
-  const stops = [...(/i/.test(flags) ? ['its i flag'] : []), ...(/[uv]/.test(flags) ? [`its ${/u/.test(flags) ? 'u' : 'v'} flag`] : []), ...uses.filter((u) => u !== 'lookbehind').map((u) => USES[u])];
+  const stops = v8Stops(slow, flags);
   const v8 = stops.length
-    ? `V8's experimental non-backtracking engine does not take this pattern over either (${list(stops)})${uses.length ? `, so ${cut}` : ''}`
-    : `${uses.length ? `V8's own non-backtracking engine can take it over, but it` : `V8's own non-backtracking engine`} is experimental and is set for the whole process by a flag on node's command line, which NODE_OPTIONS does not accept: with --enable-experimental-regexp-engine-on-excessive-backtracks a match moves to it after 50,000 backtracks${uses.length ? `. Short of that, ${cut}` : ''}`;
+    ? `V8's experimental non-backtracking engine does not take this pattern over${no.length ? ' either' : ''} (${list(stops)})${no.length ? `, so ${cut}` : ''}`
+    : `${no.length ? `V8's own non-backtracking engine can take it over, but it` : `V8's own non-backtracking engine`} is experimental and is set for the whole process by a flag on node's command line, which NODE_OPTIONS does not accept: with --enable-experimental-regexp-engine-on-excessive-backtracks a match moves to it after 50,000 backtracks${no.length ? `. Short of that, ${cut}` : ''}`;
   return `${re2}. ${v8}.`;
 }
 

@@ -1220,6 +1220,65 @@ console.log('\nregular expressions: which patterns grow faster than their input'
     ok(`/${src}/ is ${growth}${degree ? `, degree ${degree}` : ''} (${shape}), and slow on its input`, !!f && f.growth === growth && f.degree === degree && f.shape === shape && took > 20, f ? `${f.growth} ${f.degree ?? ''} ${f.shape}; ${took.toFixed(0)} ms on ${n} repeats` : 'not named');
   }
 
+  // The fix in a finding says whether RE2 runs the pattern. That is a claim
+  // about another engine, so it is held to the engine: every pattern here,
+  // every L09 row, and one of each construct the claim turns on is compiled
+  // on RE2, and one RE2 takes must refuse a long slow input quickly and
+  // agree with V8 on a short one.
+  {
+    const { re2Stops, v8Stops } = await import('../checks/blocking-work.js');
+    let RE2 = null;
+    try { RE2 = (await import('re2')).default; new RE2('a'); } catch (e) { ok('RE2 loads (the re2 devDependency, a native addon)', false, e.message); }
+    const rows = JSON.parse(readFileSync(join(ROOT, 'fixtures', 'L09-blocking-work', 'defects.json'), 'utf8')).defects.filter((d) => d.pattern).map((d) => [d.pattern.source, d.pattern.flags, d.id]);
+    const stem = '^(a+)+';
+    const turns = [['(?=a)' + stem + '$', '', 'a lookahead'], ['(?!b)' + stem + '$', '', 'a negative lookahead'], ['(?<=^)' + stem.slice(1) + '$', '', 'a lookbehind'], ['(?<!b)' + stem.slice(1) + '$', '', 'a negative lookbehind'],
+      [stem + '(b)\\2$', '', 'a backreference'], ['^(?<n>a+)+(?<m>b)\\k<m>$', '', 'a named backreference'], [stem + 'b{0,1001}$', '', 'a count over 1,000'], [stem + '(?:b{40}){2}$', '', 'counts that multiply to 80'], [stem + 'b{16}$', '', 'a count of 16'], [stem + 'b{17}$', '', 'a count of 17'],
+      [stem + '[^]$', '', 'an empty negated class'], [stem + '\\Z$', '', '\\Z'], [stem + '\\A$', '', '\\A', 'aaA'], [stem + '[\\Q]$', '', '\\Q in a class'], [stem + '\\p{L}$', '', '\\p{L} without the u flag', 'aap{L}'], [stem + '\\p{L}$', 'u', '\\p{L} with it'],
+      [stem + '$', 'i', 'the i flag'], [stem + '$', 'u', 'the u flag'], [stem + '$', 'gms', 'the g, m and s flags'], ['^(?<n>a+)+$', '', 'a named group'], [stem + '\\bx$', '', 'a word boundary'], [stem + '\\x41\\u0041\\cA\\d$', '', 'hex, unicode, control and class escapes']];
+    const corpus = [...slow.map(([src]) => [src, '', 'named above']), ...rows, ...turns];
+    const judged = corpus.map(([src, flags, what, differs]) => ({ src, flags, what, differs, f: superLinear(src, flags) }));
+    ok(`each of the ${corpus.length} patterns held to the engines is one the reader names, so each carries the claim`, judged.every((x) => x.f), judged.filter((x) => !x.f).map((x) => `/${x.src}/${x.flags}`).join(' '));
+    if (RE2) {
+      let ran = 0, refused = 0;
+      for (const { src, flags, what, differs, f } of judged.filter((x) => x.f)) {
+        const claim = re2Stops(f).length === 0;
+        let re = null, why = '';
+        try { re = new RE2(src, flags); } catch (e) { why = e.message; }
+        if (re) ran++; else refused++;
+        let detail = why;
+        let holds = claim === !!re;
+        // RE2 takes some letter escapes and reads them as something else:
+        // then the two engines must differ on the text given.
+        if (!claim && re && differs) {
+          holds = re.test(differs) !== new RegExp(src, flags).test(differs);
+          detail = `RE2 compiled it and ${holds ? 'reads it differently' : 'agrees with V8'} on ${JSON.stringify(differs)}`;
+        }
+        if (claim && re) {
+          const long = slowInput(f, 50000);
+          const t = process.hrtime.bigint();
+          re.test(long);
+          const took = Number(process.hrtime.bigint() - t) / 1e6;
+          const short = slowInput(f, 12);
+          const same = [short, f.prefix + f.pump.repeat(12), ''].every((text) => { re.lastIndex = 0; return re.test(text) === new RegExp(src, flags.replace(/[gy]/g, '')).test(text); });
+          holds = took < 250 && same;
+          detail = `${took.toFixed(1)} ms on ${long.length} characters${same ? '' : '; RE2 and V8 disagree on a short input'}`;
+        }
+        ok(`  RE2 ${claim ? 'runs' : differs ? 'reads differently' : 'refuses'} /${src}/${flags} (${what}), as the fix says`, holds, `${re ? 'RE2 compiled it' : `RE2 refused it: ${why}`}; ${detail}`);
+      }
+      ok(`  both sides of the claim were met: ${ran} run, ${refused} refused`, ran >= 30 && refused >= 8, `${ran} ran, ${refused} refused`);
+    }
+    // V8's side: with --enable-experimental-regexp-engine a pattern given the
+    // l flag is built only if the non-backtracking engine can run it. Held
+    // on the Node the claim was measured on; another major may differ.
+    const V8_CLAIM_NODE = 26;
+    if (Number(process.versions.node.split('.')[0]) === V8_CLAIM_NODE) {
+      const child = spawnSync(process.execPath, ['--enable-experimental-regexp-engine', '-e', 'const out = JSON.parse(process.argv[1]).map(([s, f]) => { try { new RegExp(s, f.replace(/[gy]/g, "") + "l"); return true; } catch { return false; } }); process.stdout.write(JSON.stringify(out));', JSON.stringify(judged.filter((x) => x.f).map((x) => [x.src, x.flags]))], { encoding: 'utf8' });
+      const took = child.status === 0 ? JSON.parse(child.stdout) : null;
+      const wrong = took ? judged.filter((x) => x.f).filter((x, k) => (v8Stops(x.f, x.flags).length === 0) !== took[k]).map((x) => `/${x.src}/${x.flags} (${x.what}): the fix says ${v8Stops(x.f, x.flags).length ? 'not taken over' : 'taken over'}`) : ['the child did not run'];
+      ok(`  V8's non-backtracking engine (Node ${process.versions.node}) builds with the l flag exactly the patterns the fix says it takes over`, wrong.length === 0, wrong.join('; ') || child.stderr);
+    } else console.log(`NOTE  V8's side of the fix's claim is held on Node ${V8_CLAIM_NODE} only; this is Node ${process.versions.node}`);
+  }
+
   // The degree is a claim about time, so it is measured: each pattern on
   // its own slow input at three lengths, each twice the last, the fastest of
   // three runs at each, and the slope of log time on log length. The lengths
@@ -1318,13 +1377,13 @@ console.log('\nblocking-work: regular expressions on request input');
     const plain = noteOf("  res.json(/^\\d+\\.?\\d*$/.test(req.query.q));");
     ok('The fix for a slow pattern names RE2 and V8\'s flag, each with its catch', /RE2 \(the re2 package on npm, a native addon\) runs this one: it has no lookaheads, lookbehinds or backreferences/.test(plain) && /is experimental and is set for the whole process by a flag on node's command line, which NODE_OPTIONS does not accept: with --enable-experimental-regexp-engine-on-excessive-backtracks/.test(plain) && /or cut the input to a length/.test(plain), plain);
     const look = noteOf("  res.json(/^(?=\\d)\\d+\\.?\\d*$/.test(req.query.q));");
-    ok('  a pattern with a lookahead: RE2 cannot run it, V8 does not take it over, and the rewrite or the length limit is the fix', /cannot run this pattern: it has no lookaheads, lookbehinds or backreferences, and the pattern uses a lookahead\. V8's experimental non-backtracking engine does not take this pattern over either \(a lookahead\), so the rewrite or the length limit is the fix\.$/.test(look), look);
+    ok('  a pattern with a lookahead: RE2 cannot run it, V8 does not take it over, and the rewrite or the length limit is the fix', /cannot run this pattern as it is written: it has no lookaheads, lookbehinds or backreferences, and the pattern uses a lookahead\. V8's experimental non-backtracking engine does not take this pattern over either \(a lookahead\), so the rewrite or the length limit is the fix\.$/.test(look), look);
     const back = noteOf("  res.json(/^(a+)+\\s(\\w)\\2$/.test(req.query.q));");
     ok('  an exponential one with a backreference: the rewrite is the fix', /the pattern uses a backreference\..*\(a backreference\), so the rewrite is the fix\.$/.test(back), back);
     const behind = noteOf("  res.json(/(?<=x)\\d+\\.?\\d*$/.test(req.query.q));");
     ok('  a lookbehind: not RE2, and V8\'s engine can take it over', /the pattern uses a lookbehind\. V8's own non-backtracking engine can take it over, but it is experimental/.test(behind) && /Short of that, the rewrite or the length limit is the fix\.$/.test(behind), behind);
     const flagged = noteOf("  res.json(/^\\d+\\.?\\d*$/iu.test(req.query.q));");
-    ok('  the i and u flags: RE2 runs it, V8\'s engine does not take it over', /RE2 \(the re2 package on npm, a native addon\) runs this one/.test(flagged) && /does not take this pattern over either \(its i flag and its u flag\)\.$/.test(flagged), flagged);
+    ok('  the i and u flags: RE2 runs it, V8\'s engine does not take it over', /RE2 \(the re2 package on npm, a native addon\) runs this one/.test(flagged) && /does not take this pattern over \(its i flag and its u flag\)\.$/.test(flagged), flagged);
     ok('  the reader says what a pattern uses', String(superLinear('(?<!x)(?=y)(a+)+$').uses) === 'lookahead,lookbehind' && superLinear('^(a+)+$').uses.length === 0 && String(superLinear('^(a+)+(b)\\2$').uses) === 'backreference');
   }
   expectFindings('A quadratic pattern on input sliced to 200 characters: nothing', app("  res.json(String(req.body.name).slice(0, 200).replace(/\\s+$/, ''));"), [], BW);
