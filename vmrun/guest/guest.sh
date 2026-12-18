@@ -146,14 +146,14 @@ wall_install() {
 table inet vmrun
 delete table inet vmrun
 table inet vmrun {
-  chain out {
+  chain vmrun_output {
     type filter hook output priority 0; policy accept;
     oifname "lo" accept
     oifname "$w" tcp sport 22 accept
     oifname "$w" meta skuid "proxy" accept
     oifname "$w" drop
   }
-  chain fwd {
+  chain vmrun_forward {
     type filter hook forward priority 0; policy accept;
     oifname "$w" drop
   }
@@ -167,13 +167,13 @@ wall_run() {
 table inet vmrun
 delete table inet vmrun
 table inet vmrun {
-  chain out {
+  chain vmrun_output {
     type filter hook output priority 0; policy accept;
     oifname "lo" accept
     oifname "$w" tcp sport 22 accept
     oifname "$w" drop
   }
-  chain fwd {
+  chain vmrun_forward {
     type filter hook forward priority 0; policy accept;
     oifname "$w" drop
   }
