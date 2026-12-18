@@ -66,7 +66,7 @@ dns_closed() {
   local who name
   for who in root "$APP_USER"; do
     name=vmrun-$(date +%s%N)-$who.example.com
-    if runuser -u "$who" -- getent hosts "$name" >/dev/null 2>&1 || runuser -u "$who" -- getent hosts example.com >/dev/null 2>&1; then
+    if timeout 8 runuser -u "$who" -- getent hosts "$name" >/dev/null 2>&1 || timeout 8 runuser -u "$who" -- getent hosts example.com >/dev/null 2>&1; then
       echo "guest: $who can resolve names past the proxy; not installing" >&2
       return 3
     fi
