@@ -4,7 +4,7 @@
 #
 # In the way: less than VMRUN_MIN_FREE_GIB (30) free where Lima keeps its
 # disks; an active timing lock in the lock directory; any other running Lima
-# instance or OrbStack machine (VMRUN_OWN names the caller's own, which does
+# instance, Docker container or OrbStack machine (VMRUN_OWN names the caller's own, which does
 # not count). Reads only: it never stops, deletes or writes
 # anything that is not this runner's.
 #
@@ -47,6 +47,9 @@ active_lock() {
 other_vm() {
   if command -v limactl >/dev/null; then
     limactl list --format '{{.Name}} {{.Status}}' 2>/dev/null | awk -v own="${VMRUN_OWN:-}" '$2 == "Running" && $1 != own { print "Lima instance " $1; exit }'
+  fi
+  if command -v docker >/dev/null; then
+    docker ps --format '{{.Names}}' 2>/dev/null | awk '{ print "Docker container " $1; exit }'
   fi
   if command -v orb >/dev/null; then
     orb list 2>/dev/null | awk '$2 == "running" { print "OrbStack machine " $1; exit }'

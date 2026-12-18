@@ -343,7 +343,7 @@ run_stage() {
     --slurpfile canary "$OUT/.canary" --rawfile envRemoved "$OUT/.env-removed" \
     --argjson cpus "$cpus" --argjson genCpu "$gen" --arg rest "$rest" --argjson limit "$GEN_CPU_LIMIT" --argjson loadExit "$load_exit" \
     --arg arch "$(uname -m)" --arg kernel "$(uname -r)" --arg node "$(node --version)" --arg k6 "$(k6 version | head -1)" \
-    --argjson memTotalKb "$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)" '
+    --argjson memTotalKb "$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)" --argjson diskUsedKb "$(df -k --output=used / | tail -1)" '
     ($samples[0]) as $s
     | [range(1; $s | length) | select($s[.].genUsageUsec != null and $s[. - 1].genUsageUsec != null)
         | (($s[.].genUsageUsec - $s[. - 1].genUsageUsec) / (($s[.].t - $s[. - 1].t) * 1000) * 100)] as $gen
@@ -365,6 +365,7 @@ run_stage() {
         phases: $phases[0],
         peak: { memUsedKb: $mem, swapUsedKb: $swap, pagesSwappedOut: $swappedOut, oomKills: $oom,
                 generatorCpuPercent: $genPeak, generatorCpuPercentMedian: ($gen | sort | if length then .[(length / 2 | floor)] else null end) },
+        diskUsedKb: $diskUsedKb,
         seconds: ($s | length),
         loadExit: $loadExit,
         valid: ($why | length == 0),

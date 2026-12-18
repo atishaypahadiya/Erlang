@@ -91,10 +91,11 @@ for f in run.json samples.json load.json egress.json; do
   mv "$out/$f.part" "$out/$f"
 done
 
+disk_kb=$(du -sk "${LIMA_HOME:-$HOME/.lima}/$name" | cut -f1)
 node -e '
 const fs = require("node:fs");
-const [file, launcher, name, boot, total, cpus, memory, digest] = process.argv.slice(1);
-fs.writeFileSync(file, JSON.stringify({ format: "vmrun-host/1", launcher, instance: name, cpus: Number(cpus), memoryGiB: Number(memory), image: digest, bootSeconds: Number(boot), totalSeconds: Number(total), mounts: [] }, null, 2) + "\n");
+const [file, launcher, name, boot, total, cpus, memory, digest, diskKb] = process.argv.slice(1);
+fs.writeFileSync(file, JSON.stringify({ format: "vmrun-host/1", launcher, instance: name, cpus: Number(cpus), memoryGiB: Number(memory), image: digest, bootSeconds: Number(boot), totalSeconds: Number(total), instanceDiskKb: Number(diskKb), mounts: [] }, null, 2) + "\n");
 ' "$out/host.json" "lima $(limactl --version | awk '{ print $3 }')" "$name" "$boot_s" "$(( $(date +%s) - started ))" "$cpus" "$memory" \
-  "$(awk -v a="$(uname -m | sed 's/arm64/aarch64/')" '$1 == "arch:" { arch = $2 } $1 == "digest:" && arch == a { gsub(/"/, "", $2); print $2 }' "$here/lima.yaml" | head -1)"
+  "$(awk -v a="$(uname -m | sed 's/arm64/aarch64/')" '$1 == "arch:" { arch = $2 } $1 == "digest:" && arch == a { gsub(/"/, "", $2); print $2 }' "$here/lima.yaml" | head -1)" "$disk_kb"
 say "done: $out"
