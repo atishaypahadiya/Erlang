@@ -130,6 +130,10 @@ provision() {
   systemctl restart squid
 
   if has_service supabase; then
+    # Supabase's ports are in the range the kernel hands to outgoing
+    # connections; a pull that happened to leave from 54324 stopped the
+    # stack from binding it.
+    sysctl -q -w net.ipv4.ip_local_reserved_ports=54320-54330
     mkdir -p /etc/systemd/system/docker.service.d
     printf '[Service]\nEnvironment="HTTP_PROXY=%s" "HTTPS_PROXY=%s" "NO_PROXY=localhost,127.0.0.1"\n' "$PROXY" "$PROXY" > /etc/systemd/system/docker.service.d/proxy.conf
     systemctl daemon-reload
