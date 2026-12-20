@@ -3,14 +3,20 @@
 # Lima VM that is deleted afterwards. Takes no URL: the only target is the
 # process the guest starts on its own loopback.
 #
-# Usage: launch.sh --bundle <file> --recipe <file> --out <dir> --cpus <n> --memory <GiB> [--keep]
+# Usage: launch.sh --bundle <file> --recipe <file> --out <dir> [--cpus <n>] [--memory <GiB>] [--keep]
+#
+# 4 CPUs and 8 GiB unless told otherwise. At 2 CPUs the app and its services
+# share the one CPU the generator does not hold, and the spike's p99 was 3.7
+# times worse for it; memory peaked near 2.5 GB at both sizes. 4 CPUs is also
+# what GitHub's public runners have. That load was too light to reach the 80%
+# generator rule, so a heavier target may need more.
 #
 # Exit codes: 0 the run finished (run.json says whether it is valid); 75 the
 # machine was not free; 2 bad usage; anything else is a stage that failed.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-bundle='' recipe='' out='' cpus='' memory='' keep=false
+bundle='' recipe='' out='' cpus=4 memory=8 keep=false
 while (( $# )); do
   case $1 in
     --bundle) bundle=$2; shift 2 ;;
@@ -22,7 +28,7 @@ while (( $# )); do
     *) echo "launch: unknown argument $1" >&2; exit 2 ;;
   esac
 done
-[[ -f $bundle && -f $recipe && -n $out && $cpus =~ ^[0-9]+$ && $memory =~ ^[0-9]+$ ]] || { sed -n '2,9p' "$0" >&2; exit 2; }
+[[ -f $bundle && -f $recipe && -n $out && $cpus =~ ^[0-9]+$ && $memory =~ ^[0-9]+$ ]] || { sed -n '2,15p' "$0" >&2; exit 2; }
 git bundle verify -q "$bundle" 2>/dev/null || { echo "launch: $bundle is not a git bundle" >&2; exit 2; }
 
 mkdir -p "$out"
