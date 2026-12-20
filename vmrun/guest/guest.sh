@@ -101,8 +101,8 @@ provision() {
   useradd --create-home --shell /bin/bash "$APP_USER"
 
   # Without swap, a VM that is too small kills a process and the run looks
-  # like an app failure. With a little, it shows as swapping, which the run
-  # stage reads as "the VM was the limit".
+  # like an app failure. With a little, it shows as pages moving to and from
+  # swap under load, which the run stage reads as "the VM was the limit".
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
 
   {
@@ -268,10 +268,11 @@ sample() {
       --argjson avail "$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)" \
       --argjson swapTotal "$(awk '/^SwapTotal:/ { print $2 }' /proc/meminfo)" \
       --argjson swapFree "$(awk '/^SwapFree:/ { print $2 }' /proc/meminfo)" \
+      --argjson pswpin "$(awk '$1 == "pswpin" { print $2 }' /proc/vmstat)" \
       --argjson pswpout "$(awk '$1 == "pswpout" { print $2 }' /proc/vmstat)" \
       --argjson oom "$(awk '$1 == "oom_kill" { print $2 }' /proc/vmstat)" \
       --argjson gen "$( { [[ -n $gen && -r $gen/cpu.stat ]] && awk '$1 == "usage_usec" { print $2 }' "$gen/cpu.stat"; } || echo null)" \
-      '{ t: $t, memUsedKb: ($total - $avail), swapUsedKb: ($swapTotal - $swapFree), pswpout: $pswpout, oomKills: $oom, genUsageUsec: $gen }'
+      '{ t: $t, memUsedKb: ($total - $avail), swapUsedKb: ($swapTotal - $swapFree), pswpin: $pswpin, pswpout: $pswpout, oomKills: $oom, genUsageUsec: $gen }'
     sleep 1
   done
 }
@@ -331,9 +332,11 @@ run_stage() {
   sample > "$OUT/.samples" &
   local sampler=$!
   sleep 5
-  local load_exit=0
+  local load_exit=0 load_from load_to
+  load_from=$(now_ms)
   systemd-run --quiet --wait --collect --unit vmrun-gen --slice vmrun-gen.slice -p AllowedCPUs="$gen" -p User="$APP_USER" \
     -E HOME="/home/$APP_USER" k6 run --quiet /srv/load/load.js >&2 || load_exit=$?
+  load_to=$(now_ms)
   sleep 2
   kill "$sampler" 2>/dev/null || true
   wait "$sampler" 2>/dev/null || true
@@ -346,6 +349,7 @@ run_stage() {
     --slurpfile recipe "$R" --slurpfile samples "$OUT/samples.json" --slurpfile phases <(jq -s '.' "$OUT/.phases") \
     --slurpfile canary "$OUT/.canary" --rawfile envRemoved "$OUT/.env-removed" \
     --argjson cpus "$cpus" --argjson genCpu "$gen" --arg rest "$rest" --argjson limit "$GEN_CPU_LIMIT" --argjson loadExit "$load_exit" \
+    --argjson loadFrom "$load_from" --argjson loadTo "$load_to" \
     --arg arch "$(uname -m)" --arg kernel "$(uname -r)" --arg node "$(node --version)" --arg k6 "$(k6 version | head -1)" \
     --argjson memTotalKb "$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)" --argjson diskUsedKb "$(df -k --output=used / | tail -1)" '
     ($samples[0]) as $s
@@ -353,12 +357,18 @@ run_stage() {
         | (($s[.].genUsageUsec - $s[. - 1].genUsageUsec) / (($s[.].t - $s[. - 1].t) * 1000) * 100)] as $gen
     | ($s | map(.memUsedKb) | max) as $mem
     | ($s | map(.swapUsedKb) | max) as $swap
-    | (($s | last | .pswpout) - ($s | first | .pswpout)) as $swappedOut
+    # Swap counts against a run only as pages moved while the load ran: that is
+    # thrash under load. Pages left in swap from the boot or the build, and
+    # never touched since, are idle residency and say nothing about the run.
+    | ($s | map(select(.t <= $loadFrom)) | last // $s[0]) as $before
+    | ($s | map(select(.t >= $loadTo)) | first // ($s | last)) as $after
+    | ($after.pswpin - $before.pswpin) as $swappedIn
+    | ($after.pswpout - $before.pswpout) as $swappedOut
     | (($s | last | .oomKills) - ($s | first | .oomKills)) as $oom
     | ($gen | if length then max else null end) as $genPeak
     | [ (if $genPeak == null then "the generator was not sampled" else empty end),
         (if $genPeak != null and $genPeak > $limit then "the generator used \($genPeak | round)% of its CPU, over \($limit)%" else empty end),
-        (if $swap > 0 or $swappedOut > 0 then "the VM swapped (\($swap) kB in swap at the peak, \($swappedOut) pages out)" else empty end),
+        (if $swappedIn > 0 or $swappedOut > 0 then "the VM swapped under load (\($swappedIn) pages in, \($swappedOut) pages out)" else empty end),
         (if $oom > 0 then "the kernel killed \($oom) process(es) for memory" else empty end) ] as $why
     | { format: "vmrun/1",
         ref: $recipe[0].ref, sha: $recipe[0].sha,
@@ -367,8 +377,9 @@ run_stage() {
         envFilesRemoved: ($envRemoved | split("\n") | map(select(length > 0))),
         wall: $canary[0],
         phases: $phases[0],
-        peak: { memUsedKb: $mem, swapUsedKb: $swap, pagesSwappedOut: $swappedOut, oomKills: $oom,
+        peak: { memUsedKb: $mem, swapUsedKb: $swap, oomKills: $oom,
                 generatorCpuPercent: $genPeak, generatorCpuPercentMedian: ($gen | sort | if length then .[(length / 2 | floor)] else null end) },
+        underLoad: { fromMs: $loadFrom, toMs: $loadTo, pagesSwappedIn: $swappedIn, pagesSwappedOut: $swappedOut },
         diskUsedKb: $diskUsedKb,
         seconds: ($s | length),
         loadExit: $loadExit,
